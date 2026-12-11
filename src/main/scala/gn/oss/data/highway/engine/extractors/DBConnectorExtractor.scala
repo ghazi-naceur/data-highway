@@ -1,18 +1,18 @@
 package gn.oss.data.highway.engine.extractors
 
+import cats.MonadThrow
+import cats.syntax.all.*
+import gn.oss.data.highway.algebras.{DataFrames, Workspace}
+import gn.oss.data.highway.engine.Routes
 import gn.oss.data.highway.engine.sinks.{ElasticSink, KafkaSink}
-import gn.oss.data.highway.utils.Constants.EMPTY
-import gn.oss.data.highway.utils.{DataFrameUtils, SharedUtils}
-import org.apache.spark.sql.SaveMode.Append
-import cats.implicits._
 import gn.oss.data.highway.models.DataHighwayRuntimeException.{MustHaveSaveModeError, MustNotHaveSaveModeError}
 import gn.oss.data.highway.models.{
   Cassandra,
   CassandraDB,
   Consistency,
   DBConnector,
-  DataHighwayErrorResponse,
   DataHighwaySuccessResponse,
+  DataType,
   Elasticsearch,
   File,
   JSON,
@@ -22,159 +22,64 @@ import gn.oss.data.highway.models.{
   Postgres,
   PostgresDB
 }
+import org.apache.spark.sql.SaveMode.Append
+import org.typelevel.log4cats.Logger
 
-object DBConnectorExtractor {
+/** Cassandra or Postgres to files, another table, Elasticsearch or Kafka. */
+class DBConnectorExtractor[F[_]: MonadThrow: Logger](
+  frames: DataFrames[F],
+  workspace: Workspace[F],
+  elasticSink: ElasticSink[F],
+  kafkaSink: KafkaSink[F]
+) {
 
-  /**
-    * Extracts rows from Cassandra and save them into files
-    *
-    * @param input The input DBConnector entity: Cassandra or Postgres
-    * @param output The output entity
-    * @param consistency The output save mode
-    * @return DataHighwaySuccessResponse, otherwise a DataHighwayErrorResponse
-    */
-  def extractRows(
-    input: DBConnector,
-    output: Output,
-    consistency: Option[Consistency]
-  ): Either[DataHighwayErrorResponse, DataHighwaySuccessResponse] = {
-    consistency match {
-      case Some(consist) => handleRouteWithExplicitSaveMode(input, output, consist)
-      case None          => handleRouteWithImplicitSaveMode(input, output)
+  def extractRows(input: DBConnector, output: Output, consistency: Option[Consistency]): F[DataHighwaySuccessResponse] =
+    Routes.respond(input, output) {
+      consistency match {
+        case Some(consist) => withSaveMode(input, output, consist)
+        case None          => withoutSaveMode(input, output)
+      }
+    }
+
+  /** Elasticsearch or Kafka: the table goes through a temporary JSON folder. */
+  private def withoutSaveMode(input: DBConnector, output: Output): F[Unit] = {
+    val module = input match {
+      case _: Cassandra => "cassandra-extractor"
+      case _: Postgres  => "postgres-extractor"
+    }
+    output match {
+      case elasticsearch: Elasticsearch =>
+        workspace.temporary(module, Some(Local)).flatMap { temporary =>
+          tableAsJsonFiles(input, temporary.path) >>
+            elasticSink.insertDocuments(File(JSON, temporary.path), elasticsearch, temporary.basePath, Local)
+        }
+      case kafka: Kafka =>
+        workspace.temporary(module, Some(Local)).flatMap { temporary =>
+          tableAsJsonFiles(input, temporary.path) >>
+            kafkaSink.handleKafkaChannel(File(JSON, temporary.path), kafka, Some(Local)).void
+        }
+      case _ => MonadThrow[F].raiseError(MustNotHaveSaveModeError)
     }
   }
 
-  /**
-    * Handles route that uses implicit save modes. It handles the following outputs: Elasticsearch and Kafka.
-    *
-    * @param input The Cassandra entity
-    * @param output The output plug: Elasticsearch or Kafka
-    * @return DataHighwaySuccessResponse, otherwise a DataHighwayErrorResponse
-    */
-  private def handleRouteWithImplicitSaveMode(
-    input: DBConnector,
-    output: Output
-  ): Either[DataHighwayErrorResponse, DataHighwaySuccessResponse] = {
-    val result = input match {
-      case Cassandra(keyspace, table) =>
-        val temporaryLocation = SharedUtils.setTempoFilePath("cassandra-extractor", Some(Local))
-        output match {
-          case elasticsearch @ Elasticsearch(_, _, _) =>
-            loadCassandraTableAsJsonFile(keyspace, table, temporaryLocation.path)
-            ElasticSink
-              .insertDocuments(File(JSON, temporaryLocation.path), elasticsearch, temporaryLocation.basePath, Local)
-          case kafka @ Kafka(_, _) =>
-            loadCassandraTableAsJsonFile(keyspace, table, temporaryLocation.path)
-            KafkaSink.handleKafkaChannel(File(JSON, temporaryLocation.path), kafka, Some(Local))
-          case _ => Left(MustNotHaveSaveModeError)
-        }
-      case Postgres(database, table) =>
-        val temporaryLocation = SharedUtils.setTempoFilePath("postgres-extractor", Some(Local))
-        output match {
-          case elasticsearch @ Elasticsearch(_, _, _) =>
-            loadPostgresTableAsJsonFile(database, table, temporaryLocation.path)
-            ElasticSink
-              .insertDocuments(File(JSON, temporaryLocation.path), elasticsearch, temporaryLocation.basePath, Local)
-          case kafka @ Kafka(_, _) =>
-            loadPostgresTableAsJsonFile(database, table, temporaryLocation.path)
-            KafkaSink.handleKafkaChannel(File(JSON, temporaryLocation.path), kafka, Some(Local))
-          case _ => Left(MustNotHaveSaveModeError)
-        }
+  private def tableAsJsonFiles(input: DBConnector, path: String): F[Unit] =
+    frames.load(table(input), "").flatMap(frames.save(_, JSON, path, Append))
+
+  /** Files, Cassandra or Postgres: copied directly. */
+  private def withSaveMode(input: DBConnector, output: Output, consistency: Consistency): F[Unit] = {
+    val target: F[(DataType, String)] = output match {
+      case File(dataType, path)    => MonadThrow[F].pure((dataType, path))
+      case database: DBConnector   => MonadThrow[F].pure((table(database), ""))
+      case _                       => MonadThrow[F].raiseError(MustHaveSaveModeError)
     }
-    SharedUtils.constructIOResponse(input, output, result)
-  }
-
-  /**
-    * Loads a Cassandra Table as a JSON file
-    *
-    * @param keyspace The Cassandra keyspace
-    * @param table The Cassandra table
-    * @param path The json file path
-    * @return Unit, otherwise a Throwable
-    */
-  private def loadCassandraTableAsJsonFile(keyspace: String, table: String, path: String): Either[Throwable, Unit] = {
-    DataFrameUtils
-      .loadDataFrame(CassandraDB(keyspace, table), EMPTY)
-      .traverse(df => DataFrameUtils.saveDataFrame(df, JSON, path, Append))
-      .flatten
-  }
-
-  /**
-    * Loads a Postgres Table as a JSON file
-    *
-    * @param database The Postgres keyspace
-    * @param table The Postgres table
-    * @param path The json file path
-    * @return Unit, otherwise a Throwable
-    */
-  private def loadPostgresTableAsJsonFile(database: String, table: String, path: String): Either[Throwable, Unit] = {
-    DataFrameUtils
-      .loadDataFrame(PostgresDB(database, table), EMPTY)
-      .traverse(df => DataFrameUtils.saveDataFrame(df, JSON, path, Append))
-      .flatten
-  }
-
-  /**
-    * Handles route that uses explicit save modes. It handles the following outputs: File, Postgres and Cassandra.
-    *
-    * @param input The input DBConnector entity: Cassandra or Postgres
-    * @param output The output plug: File, Postgres or Cassandra
-    * @param consistency A representation for the Spark Save Mode
-    * @return DataHighwaySuccessResponse, otherwise a DataHighwayErrorResponse
-    */
-  private def handleRouteWithExplicitSaveMode(
-    input: DBConnector,
-    output: Output,
-    consistency: Consistency
-  ): Either[DataHighwayErrorResponse, DataHighwaySuccessResponse] = {
-    val result = input match {
-      case Cassandra(keyspace, table) =>
-        output match {
-          case File(dataType, path) =>
-            DataFrameUtils
-              .loadDataFrame(CassandraDB(keyspace, table), EMPTY)
-              .traverse(df => DataFrameUtils.saveDataFrame(df, dataType, path, consistency.toSaveMode))
-              .flatten
-          case Cassandra(keyspace, table) =>
-            DataFrameUtils
-              .loadDataFrame(CassandraDB(keyspace, table), EMPTY)
-              .traverse(
-                df => DataFrameUtils.saveDataFrame(df, CassandraDB(keyspace, table), EMPTY, consistency.toSaveMode)
-              )
-              .flatten
-          case Postgres(database, table) =>
-            DataFrameUtils
-              .loadDataFrame(CassandraDB(keyspace, table), EMPTY)
-              .traverse(
-                df => DataFrameUtils.saveDataFrame(df, PostgresDB(database, table), EMPTY, consistency.toSaveMode)
-              )
-              .flatten
-          case _ => Left(MustHaveSaveModeError)
-        }
-      case Postgres(database, table) =>
-        output match {
-          case File(dataType, path) =>
-            DataFrameUtils
-              .loadDataFrame(PostgresDB(database, table), EMPTY)
-              .traverse(df => DataFrameUtils.saveDataFrame(df, dataType, path, consistency.toSaveMode))
-              .flatten
-          case Postgres(database, table) =>
-            DataFrameUtils
-              .loadDataFrame(PostgresDB(database, table), EMPTY)
-              .traverse(
-                df => DataFrameUtils.saveDataFrame(df, PostgresDB(database, table), EMPTY, consistency.toSaveMode)
-              )
-              .flatten
-          case Cassandra(keyspace, table) =>
-            DataFrameUtils
-              .loadDataFrame(PostgresDB(database, table), EMPTY)
-              .traverse(
-                df => DataFrameUtils.saveDataFrame(df, CassandraDB(keyspace, table), EMPTY, consistency.toSaveMode)
-              )
-              .flatten
-          case _ => Left(MustHaveSaveModeError)
-        }
+    target.flatMap { (dataType, path) =>
+      frames.load(table(input), "").flatMap(frames.save(_, dataType, path, consistency.toSaveMode))
     }
-    SharedUtils.constructIOResponse(input, output, result)
   }
+
+  private def table(database: DBConnector): DataType =
+    database match {
+      case Cassandra(keyspace, table) => CassandraDB(keyspace, table)
+      case Postgres(database, table)  => PostgresDB(database, table)
+    }
 }

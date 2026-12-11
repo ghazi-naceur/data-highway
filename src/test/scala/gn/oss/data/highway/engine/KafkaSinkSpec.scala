@@ -1,124 +1,54 @@
 package gn.oss.data.highway.engine
 
-import gn.oss.data.highway.engine.sinks.KafkaSink
+import cats.effect.IO
+import cats.effect.std.Dispatcher
+import gn.oss.data.highway.algebras.KafkaClient
 import gn.oss.data.highway.helper.TestHelper
 import gn.oss.data.highway.models.Earliest
-import gn.oss.data.highway.utils.FilesUtils
 import io.github.embeddedkafka.{EmbeddedKafka, EmbeddedKafkaConfig}
-import org.apache.kafka.clients.producer.{KafkaProducer, ProducerConfig}
-import org.apache.kafka.common.serialization.StringSerializer
+import org.scalatest.BeforeAndAfterEach
 import org.scalatest.matchers.should.Matchers
-import org.scalatest._
-import wordspec._
+import org.scalatest.wordspec.AnyWordSpecLike
 
-import java.io.{BufferedWriter, File, FileWriter}
-import java.nio.file.Files
+class KafkaSinkSpec extends AnyWordSpecLike with Matchers with BeforeAndAfterEach with EmbeddedKafka with TestHelper {
 
-class KafkaSinkSpec
-    extends AnyWordSpecLike
-    with Matchers
-    with BeforeAndAfterEach
-    with EmbeddedKafka
-    with TestHelper {
+  private val record = "{\"some-key\":\"some value\"}"
 
-  override def afterEach(): Unit = {
-    deleteFolderWithItsContent("/tmp/data-highway")
-  }
+  /** Runs `use` with a Kafka client, giving its error as a `Left`. */
+  private def withClient[A](use: KafkaClient[IO] => IO[A]): Either[Throwable, A] =
+    run(Dispatcher.sequential[IO].use(dispatcher => use(KafkaClient.make[IO](dispatcher))))
 
-  "KafkaSink.publishFileContent" should {
-    "publish file content using Pure Kafka Producer" in {
-      EmbeddedKafka.start()
-      val userDefinedConfig = EmbeddedKafkaConfig(kafkaPort = 0, zooKeeperPort = 0)
-      val time              = System.currentTimeMillis().toString
-      val srcPath           = s"/tmp/data-highway/input-$time/dataset-$time"
-      Files.createDirectories(new File(srcPath).toPath)
-      val fstream = new FileWriter(srcPath + "/file.json", true)
-      val out     = new BufferedWriter(fstream)
-      out.write(
-        "{\"some-key\":\"some value\"}\n{\"some-key\":\"some value\"}\n{\"some-key\":\"some value\"}"
-      )
-      out.close()
-      withRunningKafkaOnFoundPort(userDefinedConfig) { implicit actualConfig =>
-        import scala.jdk.CollectionConverters.*
-        val port = actualConfig.kafkaPort
-        val map: Map[String, AnyRef] = Map[String, String](
-          ProducerConfig.BOOTSTRAP_SERVERS_CONFIG -> s"localhost:$port",
-          ProducerConfig.MAX_BLOCK_MS_CONFIG      -> 10000.toString,
-          ProducerConfig.RETRY_BACKOFF_MS_CONFIG  -> 1000.toString
-        ) ++ actualConfig.customProducerProperties
-
-        val producer = new KafkaProducer[String, String](
-          map.asJava,
-          new StringSerializer(),
-          new StringSerializer()
-        )
-        KafkaSink.publishFileContent(
-          List(
-            "{\"some-key\":\"some value\"}",
-            "{\"some-key\":\"some value\"}",
-            "{\"some-key\":\"some value\"}"
-          ),
-          "topic-1",
-          producer
-        )
-
-        val result = FilesUtils.listFiles(List(s"/tmp/data-highway/processed/dataset-$time"))
-        consumeFirstStringMessageFrom("topic-1") shouldBe "{\"some-key\":\"some value\"}"
+  "KafkaClient.publish" should {
+    "publish lines to a topic" in {
+      withRunningKafkaOnFoundPort(EmbeddedKafkaConfig(kafkaPort = 0, zooKeeperPort = 0)) { implicit actualConfig =>
+        withClient(_.publish(s"localhost:${actualConfig.kafkaPort}", "topic-1", List(record, record, record))) shouldBe Right(())
+        consumeFirstStringMessageFrom("topic-1") shouldBe record
       }
     }
-    EmbeddedKafka.stop()
+
+    "fail without a topic" in {
+      withRunningKafkaOnFoundPort(EmbeddedKafkaConfig(kafkaPort = 0, zooKeeperPort = 0)) { implicit actualConfig =>
+        withClient(_.publish(s"localhost:${actualConfig.kafkaPort}", null, List(""))).swap.toOption.get shouldBe a[Throwable]
+      }
+    }
   }
 
-  "KafkaSink.publishFileContent" should {
-    "throw an exception" in {
-      val userDefinedConfig = EmbeddedKafkaConfig(kafkaPort = 0, zooKeeperPort = 0)
-      withRunningKafkaOnFoundPort(userDefinedConfig) { implicit actualConfig =>
-        import scala.jdk.CollectionConverters.*
-        val port = actualConfig.kafkaPort
-        val map: Map[String, AnyRef] = Map[String, String](
-          ProducerConfig.BOOTSTRAP_SERVERS_CONFIG -> s"localhost:$port",
-          ProducerConfig.MAX_BLOCK_MS_CONFIG      -> 10000.toString,
-          ProducerConfig.RETRY_BACKOFF_MS_CONFIG  -> 1000.toString
-        ) ++ actualConfig.customProducerProperties
-
-        val producer = new KafkaProducer[String, String](
-          map.asJava,
-          new StringSerializer(),
-          new StringSerializer()
+  "KafkaClient.mirror" should {
+    "copy a topic into another with Kafka Streams while it runs" in {
+      withRunningKafkaOnFoundPort(EmbeddedKafkaConfig(kafkaPort = 0, zooKeeperPort = 0)) { implicit actualConfig =>
+        publishStringMessageToKafka("topic-3", record)
+        val copied = withClient(
+          _.mirror("stream-app-2", s"localhost:${actualConfig.kafkaPort}", "topic-3", "topic-4", Earliest)
+            .use(_ => IO.blocking(consumeFirstStringMessageFrom("topic-4")))
         )
-        val result = KafkaSink.publishFileContent(
-          List(""),
-          null,
-          producer
-        )
-
-        result.swap.toOption.get shouldBe a[Throwable]
+        copied shouldBe Right(record)
       }
     }
-    EmbeddedKafka.stop()
-  }
 
-  "KafkaSink.runStream" should {
-    "run stream using Kafka Streams and send content from one topic to another" in {
-      val userDefinedConfig = EmbeddedKafkaConfig(kafkaPort = 0, zooKeeperPort = 0)
-      withRunningKafkaOnFoundPort(userDefinedConfig) { implicit actualConfig =>
-        val port = actualConfig.kafkaPort
-        publishStringMessageToKafka("topic-3", "{\"some-key\":\"some value\"}")
-        KafkaSink.runStream("stream-app-2", "topic-3", s"localhost:$port", "topic-4", Earliest)
-        consumeFirstStringMessageFrom("topic-4") shouldBe "{\"some-key\":\"some value\"}"
+    "fail to start with an invalid configuration" in {
+      withRunningKafkaOnFoundPort(EmbeddedKafkaConfig(kafkaPort = 0, zooKeeperPort = 0)) { _ =>
+        withClient(_.mirror("", "", "", "", Earliest).use(_ => IO.unit)).swap.toOption.get shouldBe a[Throwable]
       }
     }
-    EmbeddedKafka.stop()
-  }
-
-  "KafkaSink.runStream" should {
-    "throw an exception" in {
-      val userDefinedConfig = EmbeddedKafkaConfig(kafkaPort = 0, zooKeeperPort = 0)
-      withRunningKafkaOnFoundPort(userDefinedConfig) { implicit actualConfig =>
-        val result = KafkaSink.runStream("", "", "", "", Earliest)
-        result.swap.toOption.get shouldBe a[Throwable]
-      }
-    }
-    EmbeddedKafka.stop()
   }
 }

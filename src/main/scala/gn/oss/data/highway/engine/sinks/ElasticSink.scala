@@ -1,257 +1,95 @@
 package gn.oss.data.highway.engine.sinks
 
-import com.sksamuel.elastic4s.Response
-import com.sksamuel.elastic4s.requests.bulk.BulkResponse
-import com.sksamuel.elastic4s.requests.common.RefreshPolicy
-import gn.oss.data.highway.configs.{ElasticUtils, HdfsUtils}
+import cats.MonadThrow
+import cats.syntax.all.*
+import gn.oss.data.highway.algebras.{DataFrames, Elastic, HdfsFiles, LocalFiles}
+import gn.oss.data.highway.engine.Routes
 import gn.oss.data.highway.models
-import gn.oss.data.highway.utils.{DataFrameUtils, FilesUtils, HdfsUtils, SharedUtils}
-import org.apache.spark.sql.DataFrame
-import cats.implicits._
-import com.typesafe.scalalogging.LazyLogging
 import gn.oss.data.highway.models.DataHighwayRuntimeException.MustHaveFileSystemError
-import gn.oss.data.highway.models.{
-  DataHighwayErrorResponse,
-  DataHighwaySuccessResponse,
-  DataType,
-  Elasticsearch,
-  HDFS,
-  Local,
-  Storage,
-  XLSX
-}
+import gn.oss.data.highway.models.{DataHighwaySuccessResponse, DataType, Elasticsearch, HDFS, Local, Storage, XLSX}
+import org.apache.spark.sql.DataFrame
+import org.typelevel.log4cats.Logger
 
 import java.io.File
 
-object ElasticSink extends ElasticUtils with HdfsUtils with LazyLogging {
+/** Files to Elasticsearch. */
+class ElasticSink[F[_]: MonadThrow: Logger](
+  local: LocalFiles[F],
+  hdfs: HdfsFiles[F],
+  frames: DataFrames[F],
+  elastic: Elastic[F]
+) {
 
-  /**
-    * Indexes file's content into Elasticsearch
-    *
-    * @param inputDataType The input data type path
-    * @param input The input data path
-    * @param output The output Elasticsearch entity
-    * @param basePath The base path for input, output and processed folders
-    * @param storage The input file system storage
-    * @return a Unit, otherwise an Error
-    */
-  private def sendToElasticsearch(
-    inputDataType: DataType,
-    input: String,
-    output: Elasticsearch,
-    basePath: String,
-    storage: Storage
-  ): Either[Throwable, Unit] = {
-    Either.catchNonFatal {
-      if (!output.bulkEnabled)
-        indexWithIndexQuery(inputDataType, input, output.index, basePath, storage)
-      else
-        indexWithBulkQuery(inputDataType, input, output.index, basePath, storage)
-      logger.info(s"Successfully indexing data from '$input' into the '$output' index.")
-    }
-  }
-
-  /**
-    * Indexes data using an ES IndexQuery
-    *
-    * @param inputDataType The input data type path
-    * @param input The input data folder
-    * @param output The output Elasticsearch entity
-    * @param basePath The base path of the input folder
-    * @param storage The input file system storage : Local or HDFS
-    * @return Any
-    */
-  private def indexWithIndexQuery(
-    inputDataType: DataType,
-    input: String,
-    output: String,
-    basePath: String,
-    storage: Storage
-  ): Any = {
-    inputDataType match {
-      case XLSX =>
-        storage match {
-          case HDFS =>
-            HdfsUtils
-              .listFilesRecursively(fs, input)
-              .map(file => {
-                DataFrameUtils
-                  .loadDataFrame(inputDataType, file)
-                  .map(df => indexDataFrameWithIndexQuery(df, output))
-              })
-          case Local =>
-            FilesUtils
-              .listFilesRecursively(new File(input), inputDataType.extension)
-              .map(file => {
-                DataFrameUtils
-                  .loadDataFrame(inputDataType, file.getAbsolutePath)
-                  .map(df => indexDataFrameWithIndexQuery(df, output))
-              })
-        }
-      case _ =>
-        DataFrameUtils
-          .loadDataFrame(inputDataType, input)
-          .map(df => indexDataFrameWithIndexQuery(df, output))
-    }
-    storage match {
-      case HDFS  => HdfsUtils.movePathContent(fs, input, basePath)
-      case Local => FilesUtils.movePathContent(input, s"$basePath/processed")
-    }
-  }
-
-  /**
-    * Index a DataFrame using an ES Index Query
-    *
-    * @param dataframe The DataFrame to be indexed
-    * @param output The ES index
-    * @return a List of Unit, otherwise an Throwable
-    */
-  private def indexDataFrameWithIndexQuery(dataframe: DataFrame, output: String): Either[Throwable, List[Unit]] = {
-    DataFrameUtils
-      .convertDataFrameToJsonLines(dataframe)
-      .map(_.map(line => indexDocInEs(output, line)))
-  }
-
-  /**
-    * Indexes data using an ES BulkQuery
-    *
-    * @param inputDataType The input data type path
-    * @param input The input data folder
-    * @param output The ES index
-    * @param basePath The base path of the input folder
-    * @param storage The input file system storage : Local or HDFS
-    * @return Any
-    */
-  private def indexWithBulkQuery(
-    inputDataType: DataType,
-    input: String,
-    output: String,
-    basePath: String,
-    storage: Storage
-  ): Any = {
-    inputDataType match {
-      case XLSX =>
-        storage match {
-          case HDFS =>
-            HdfsUtils
-              .listFilesRecursively(fs, input)
-              .map(file => {
-                DataFrameUtils
-                  .loadDataFrame(inputDataType, file)
-                  .map(df => {
-                    indexDataFrameWithBulk(df, output)
-                    HdfsUtils.movePathContent(fs, file, basePath)
-                  })
-              })
-          case Local =>
-            FilesUtils
-              .listFilesRecursively(new File(input), inputDataType.extension)
-              .map(file => {
-                DataFrameUtils
-                  .loadDataFrame(inputDataType, file.getAbsolutePath)
-                  .map(df => {
-                    indexDataFrameWithBulk(df, output)
-                    FilesUtils
-                      .movePathContent(file.getAbsolutePath, s"$basePath/processed/${file.getParentFile.getName}")
-                  })
-              })
-        }
-      case _ =>
-        DataFrameUtils
-          .loadDataFrame(inputDataType, input)
-          .map(df => indexDataFrameWithBulk(df, output))
-        storage match {
-          case HDFS  => HdfsUtils.movePathContent(fs, input, basePath)
-          case Local => FilesUtils.movePathContent(input, s"$basePath/processed")
-        }
-    }
-  }
-
-  /**
-    * Index a DataFrame using an ES Bulk Query
-    *
-    * @param dataframe The DataFrame to be indexed
-    * @param output The ES index
-    * @return Response of BulkResponse, otherwise a Throwable
-    */
-  private def indexDataFrameWithBulk(dataframe: DataFrame, output: String): Either[Throwable, Response[BulkResponse]] = {
-    import com.sksamuel.elastic4s.ElasticDsl._
-    DataFrameUtils
-      .convertDataFrameToJsonLines(dataframe)
-      .map(lines => {
-        val queries = lines.map(line => indexInto(output) doc line refresh RefreshPolicy.IMMEDIATE)
-        esClient.execute { bulk(queries).refresh(RefreshPolicy.Immediate) }.await
-      })
-  }
-
-  /**
-    * Indexes document in Elasticsearch
-    *
-    * @param out The Elasticsearch index
-    * @param line The document to be sent to Elasticsearch
-    */
-  private def indexDocInEs(out: String, line: String): Unit = {
-    import com.sksamuel.elastic4s.ElasticDsl._
-    esClient.execute {
-      indexInto(out) doc line refresh RefreshPolicy.IMMEDIATE
-    }.await
-    logger.info(s"Index: '$out' - Sent data: '$line'")
-  }
-
-  /**
-    * Handles file-to-elasticsearch route
-    *
-    * @param input The input File entity
-    * @param output The output Elasticsearch entity
-    * @param storage The input file system storage
-    * @return DataHighwayFileResponse, otherwise a DataHighwayErrorResponse
-    */
+  /** Indexes every dataset under the input path, moves each to `processed`, then empties the input folder. */
   def handleElasticsearchChannel(
     input: models.File,
     output: Elasticsearch,
     storage: Option[Storage]
-  ): Either[DataHighwayErrorResponse, DataHighwaySuccessResponse] = {
+  ): F[DataHighwaySuccessResponse] = {
     val basePath = new File(input.path).getParent
     storage match {
-      case Some(value) =>
-        value match {
-          case HDFS =>
-            val result = for {
-              folders <- HdfsUtils.listFolders(fs, input.path)
-              _ <- folders.traverse(folder => sendToElasticsearch(input.dataType, folder, output, basePath, value))
-              _ = HdfsUtils.cleanup(fs, input.path)
-            } yield folders
-            SharedUtils.constructIOResponse(input, output, result)
-          case Local =>
-            val result = insertDocuments(input, output, basePath, value)
-            FilesUtils.cleanup(input.path)
-            SharedUtils.constructIOResponse(input, output, result)
+      case Some(HDFS) =>
+        Routes.respond(input, output) {
+          hdfs.listFolders(input.path).flatMap(_.traverse_(send(input.dataType, _, output, basePath, HDFS))) >>
+            hdfs.cleanup(input.path)
         }
-      case None => Left(MustHaveFileSystemError)
+      case Some(Local) =>
+        Routes.respond(input, output)(insertDocuments(input, output, basePath, Local) >> local.cleanup(input.path))
+      case None => MonadThrow[F].raiseError(MustHaveFileSystemError)
     }
   }
 
-  /**
-    * Inserts documents in Elasticsearch
-    *
-    * @param input The File input entity
-    * @param output The Elasticsearch output entity
-    * @param basePath The File entity base path
-    * @param storage The input file system storage
-    * @return List of Unit, otherwise a Throwable
-    */
-  def insertDocuments(
-    input: models.File,
-    output: Elasticsearch,
-    basePath: String,
-    storage: Storage
-  ): Either[Throwable, List[Unit]] = {
-    for {
-      folders <- FilesUtils.listNonEmptyFoldersRecursively(input.path)
-      result <-
-        folders
-          .filterNot(path => new File(path).listFiles.filter(_.isFile).toList.isEmpty)
-          .traverse(folder => sendToElasticsearch(input.dataType, folder, output, basePath, storage))
-    } yield result
+  /** Indexes every non-empty folder under a local path and moves each to `basePath/processed`. */
+  def insertDocuments(input: models.File, output: Elasticsearch, basePath: String, storage: Storage): F[Unit] =
+    local
+      .listNonEmptyFoldersRecursively(input.path)
+      .flatMap(local.filterNonEmptyFolders)
+      .flatMap(_.traverse_(send(input.dataType, _, output, basePath, storage)))
+
+  private def send(dataType: DataType, input: String, output: Elasticsearch, basePath: String, storage: Storage): F[Unit] = {
+    val indexing = if (output.bulkEnabled) indexWithBulk(dataType, input, output.index, basePath, storage)
+    else indexOneByOne(dataType, input, output.index, basePath, storage)
+    indexing >> Logger[F].info(s"Successfully indexing data from '$input' into the '$output' index.")
   }
+
+  private def indexOneByOne(dataType: DataType, input: String, index: String, basePath: String, storage: Storage): F[Unit] = {
+    val indexed = dataType match {
+      case XLSX => xlsxFiles(input, storage).flatMap(_.traverse_(file => frames.load(dataType, file).flatMap(indexEach(_, index))))
+      case _    => frames.load(dataType, input).flatMap(indexEach(_, index))
+    }
+    indexed >> moveToProcessed(input, basePath, storage)
+  }
+
+  private def indexWithBulk(dataType: DataType, input: String, index: String, basePath: String, storage: Storage): F[Unit] =
+    dataType match {
+      // XLSX: each file is moved once indexed.
+      case XLSX =>
+        xlsxFiles(input, storage).flatMap(_.traverse_ { file =>
+          frames.load(dataType, file).flatMap(indexAll(_, index)) >> (storage match {
+            case HDFS  => hdfs.movePathContent(file, basePath).void
+            case Local => local.movePathContent(file, s"$basePath/processed/${new File(file).getParentFile.getName}").void
+          })
+        })
+      case _ => frames.load(dataType, input).flatMap(indexAll(_, index)) >> moveToProcessed(input, basePath, storage)
+    }
+
+  private def xlsxFiles(input: String, storage: Storage): F[List[String]] =
+    storage match {
+      case HDFS  => hdfs.listFilesRecursively(input)
+      case Local => local.listFilesRecursively(new File(input), XLSX.extension).map(_.map(_.getAbsolutePath))
+    }
+
+  private def moveToProcessed(input: String, basePath: String, storage: Storage): F[Unit] =
+    storage match {
+      case HDFS  => hdfs.movePathContent(input, basePath).void
+      case Local => local.movePathContent(input, s"$basePath/processed").void
+    }
+
+  private def indexEach(dataframe: DataFrame, index: String): F[Unit] =
+    frames.jsonLines(dataframe).flatMap(_.traverse_ { line =>
+      elastic.index(index, line) >> Logger[F].info(s"Index: '$index' - Sent data: '$line'")
+    })
+
+  private def indexAll(dataframe: DataFrame, index: String): F[Unit] =
+    frames.jsonLines(dataframe).flatMap(elastic.bulkIndex(index, _))
 }

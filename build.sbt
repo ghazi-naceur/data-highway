@@ -58,7 +58,6 @@ val postgresVersion = "42.7.15"
 val hadoopVersion = "3.4.1" // the Hadoop version Spark 4.0.5 is built against
 val jacksonVersion = "2.18.6" // Spark 4.0.5's Jackson; other libraries must not pull a different one
 val logbackVersion = "1.5.18"
-val scalaLoggingVersion = "3.9.6"
 
 libraryDependencies ++= Seq(
   "com.github.pureconfig" %% "pureconfig-core" % pureconfigVersion,
@@ -86,7 +85,7 @@ libraryDependencies ++= Seq(
   scala213("org.apache.kafka" %% "kafka-streams-scala" % kafkaVersion),
   scala213("io.github.embeddedkafka" %% "embedded-kafka" % kafkaVersion % Test), // its Scala 3 builds are for Kafka 4
   "ch.qos.logback" % "logback-classic" % logbackVersion,
-  "com.typesafe.scala-logging" %% "scala-logging" % scalaLoggingVersion,
+  "org.typelevel" %% "log4cats-slf4j" % "2.8.0", // logging as an effect: Logger[F]
   "org.http4s" %% "http4s-dsl" % http4sVersion,
   "org.http4s" %% "http4s-ember-server" % http4sVersion,
   "org.http4s" %% "http4s-circe" % http4sVersion,
@@ -104,10 +103,9 @@ excludeDependencies ++= Seq(
   ExclusionRule("org.slf4j", "slf4j-log4j12"),
   ExclusionRule("org.slf4j", "slf4j-reload4j"),
   // A module may be on the classpath once, as either its Scala 2.13 or its Scala 3 build. Spark (2.13) needs the
-  // 2.13 Jackson module and scala-xml; our code needs scala-logging's Scala 3 macros (Kafka only calls Logger).
+  // 2.13 Jackson module and scala-xml.
   ExclusionRule("com.fasterxml.jackson.module", "jackson-module-scala_3"),
-  ExclusionRule("org.scala-lang.modules", "scala-xml_3"),
-  ExclusionRule("com.typesafe.scala-logging", "scala-logging_2.13")
+  ExclusionRule("org.scala-lang.modules", "scala-xml_3")
 )
 
 dependencyOverrides ++= Seq(

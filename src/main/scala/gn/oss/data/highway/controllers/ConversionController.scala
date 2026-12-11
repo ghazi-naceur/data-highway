@@ -1,25 +1,29 @@
 package gn.oss.data.highway.controllers
 
-import cats.data.Kleisli
-import cats.effect._
-import com.typesafe.scalalogging.LazyLogging
-import gn.oss.data.highway.engine.Dispatcher
-import gn.oss.data.highway.models.{Channel, JsonCodecs, Query, Route}
-import gn.oss.data.highway.models.JsonCodecs._
+import cats.effect.Concurrent
+import cats.syntax.all.*
+import gn.oss.data.highway.models.JsonCodecs.*
+import gn.oss.data.highway.models.{Channel, DataHighwayErrorResponse, DataHighwaySuccessResponse, JsonCodecs, Query, Route}
+import io.circe.syntax.*
 import io.circe.{Decoder, Json}
-import io.circe.syntax._
-import org.http4s._
-import org.http4s.circe._
-import org.http4s.dsl.io._
-import org.http4s.implicits._
+import org.http4s.*
+import org.http4s.circe.*
+import org.http4s.dsl.Http4sDsl
+import org.http4s.implicits.*
+import org.typelevel.log4cats.Logger
 
-object ConversionController extends LazyLogging {
+/**
+  * The REST API: `GET /conversion`, `POST /conversion/route` and `POST /conversion/query`.
+  *
+  * @param dispatch Runs a route or an operation (the engine's `Dispatcher`)
+  */
+class ConversionController[F[_]: Concurrent: Logger](dispatch: Channel => F[DataHighwaySuccessResponse])
+    extends Http4sDsl[F] {
 
-  val httpRequests: Kleisli[IO, Request[IO], Response[IO]] = HttpRoutes
-    .of[IO] {
+  val httpRequests: HttpApp[F] = HttpRoutes
+    .of[F] {
       case req @ GET -> Root / "conversion" =>
-        logger.info("GET Request received : " + req.toString())
-        Ok(s"Data Highway REST API.")
+        Logger[F].info(s"GET Request received : $req") >> Ok("Data Highway REST API.")
       case req @ POST -> Root / "conversion" / "query" => handle[Query](req)
       case req @ POST -> Root / "conversion" / "route" => handle[Route](req)
     }
@@ -31,22 +35,21 @@ object ConversionController extends LazyLogging {
     * @return 200 with the result, 400 when the body isn't valid JSON or isn't a valid request,
     *         500 when running it fails
     */
-  private def handle[A <: Channel: Decoder](request: Request[IO]): IO[Response[IO]] = {
-    logger.info("POST Request received : " + request.toString())
-    request.attemptAs[Json].value.flatMap {
-      case Left(malformed) =>
-        BadRequest(errorJson("The request body is not valid JSON.", malformed.message))
-      case Right(body) =>
-        body.as[A] match {
-          case Left(invalid) =>
-            BadRequest(errorJson("Invalid request.", JsonCodecs.describe(invalid)))
-          case Right(channel) =>
-            // Spark work blocks: keep it off the compute pool, which also serves HTTP.
-            IO.blocking(Dispatcher(channel)).flatMap {
-              case Right(success) => Ok(success.asJson)
-              case Left(error)    => InternalServerError(error.asJson)
-            }
-        }
-    }
-  }
+  private def handle[A <: Channel: Decoder](request: Request[F]): F[Response[F]] =
+    Logger[F].info(s"POST Request received : $request") >>
+      request.attemptAs[Json].value.flatMap {
+        case Left(malformed) => BadRequest(errorJson("The request body is not valid JSON.", malformed.message))
+        case Right(body) =>
+          body.as[A] match {
+            case Left(invalid) => BadRequest(errorJson("Invalid request.", JsonCodecs.describe(invalid)))
+            case Right(channel) =>
+              dispatch(channel).attempt.flatMap {
+                case Right(success)                         => Ok(success.asJson)
+                case Left(error: DataHighwayErrorResponse) => InternalServerError(error.asJson)
+                case Left(error) =>
+                  Logger[F].error(error)("Unexpected failure") >>
+                    InternalServerError(errorJson(Option(error.getMessage).getOrElse(error.toString)))
+              }
+          }
+      }
 }

@@ -1,6 +1,13 @@
 package gn.oss.data.highway.helper
 
+import cats.effect.IO
+import cats.effect.unsafe.implicits.global
+import gn.oss.data.highway.algebras.{DataFrames, HdfsFiles, LocalFiles}
+import gn.oss.data.highway.configs.AppConfig
+import gn.oss.data.highway.engine.converter.FileConverter
 import org.apache.hadoop.conf.Configuration
+import org.typelevel.log4cats.Logger
+import org.typelevel.log4cats.slf4j.Slf4jLogger
 import org.apache.hadoop.fs.FileSystem
 import org.apache.hadoop.hdfs.MiniDFSCluster
 import org.apache.spark.sql.{DataFrame, Row, SparkSession}
@@ -21,8 +28,21 @@ trait TestHelper {
       .master("local")
       .appName("spark session")
       .config("spark.sql.shuffle.partitions", "1")
+      // as `generate-success-file = false` in the test application.conf: no _SUCCESS marker files
+      .config("spark.hadoop.mapreduce.fileoutputcommitter.marksuccessfuljobs", "false")
       .getOrCreate()
   }
+
+  given Logger[IO] = Slf4jLogger.getLogger[IO]
+
+  /** Runs an effect, giving its error as a `Left`. */
+  def run[A](effect: IO[A]): Either[Throwable, A] = effect.attempt.unsafeRunSync()
+
+  lazy val config: AppConfig = AppConfig.load[IO].unsafeRunSync()
+  lazy val localFiles: LocalFiles[IO] = LocalFiles.make[IO]
+  lazy val hdfsFiles: HdfsFiles[IO] = HdfsFiles.make[IO](hdfsEntity.fs, hdfsEntity.hdfsUri)
+  lazy val frames: DataFrames[IO] = DataFrames.make[IO](spark, config.postgres, config.cassandra)
+  lazy val fileConverter: FileConverter[IO] = new FileConverter[IO](localFiles, hdfsFiles, frames)
 
   val parquetFolder = "src/test/resources/data/parquet/"
   val jsonFolder = "src/test/resources/data/json/"

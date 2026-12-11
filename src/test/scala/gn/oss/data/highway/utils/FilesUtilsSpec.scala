@@ -1,5 +1,8 @@
 package gn.oss.data.highway.utils
 
+import gn.oss.data.highway.algebras.{HdfsFiles, LocalFiles}
+import cats.effect.IO
+import cats.effect.unsafe.implicits.global
 import gn.oss.data.highway.helper.TestHelper
 import org.scalactic.source.Position
 
@@ -30,7 +33,7 @@ class FilesUtilsSpec extends AnyFlatSpec with Matchers with BeforeAndAfter with 
     Files.createDirectories(new File(srcPath + "/d").toPath)
     Files.createFile(new File(srcPath + "/d/file7.xlsx").toPath)
     Files.createFile(new File(srcPath + "/d/file9.xlsx").toPath)
-    val result = FilesUtils.listFilesRecursively(new File(srcPath), "xlsx")
+    val result = localFiles.listFilesRecursively(new File(srcPath), "xlsx").unsafeRunSync()
     result should contain theSameElementsAs Seq(
       new File(srcPath + "/a/file1.xlsx"),
       new File(srcPath + "/a/file2.xlsx"),
@@ -54,7 +57,7 @@ class FilesUtilsSpec extends AnyFlatSpec with Matchers with BeforeAndAfter with 
     Files.createDirectories(new File(srcPath + "/d").toPath)
     Files.createFile(new File(srcPath + "/d/file7.xlsx").toPath)
     Files.createFile(new File(srcPath + "/d/file9.xlsx").toPath)
-    val result = FilesUtils.listFiles(List(srcPath + "/a", srcPath + "/c", srcPath + "/d"))
+    val result = run(localFiles.listFiles(List(srcPath + "/a", srcPath + "/c", srcPath + "/d")))
     result.toOption.get should contain theSameElementsAs List(
       new File(srcPath + "/a/file1.xlsx"),
       new File(srcPath + "/a/file2.xlsx"),
@@ -66,17 +69,17 @@ class FilesUtilsSpec extends AnyFlatSpec with Matchers with BeforeAndAfter with 
   }
 
   "FilesUtils.listFiles" should "throw an exception" in {
-    val result = FilesUtils.listFiles(List(""))
+    val result = run(localFiles.listFiles(List("")))
     result.swap.toOption.get shouldBe a[Throwable]
   }
 
   "FilesUtils.filterByExtension" should "valid file's extension againt the provided ones : 1st test" in {
-    val bool = FilesUtils.filterByExtension("fkfj/ffkfj/fkfjkf/file.txt", "txt")
+    val bool = LocalFiles.filterByExtension("fkfj/ffkfj/fkfjkf/file.txt", "txt")
     bool shouldBe true
   }
 
   "FilesUtils.filterByExtension" should "valid file's extension againt the provided ones : 2nd test" in {
-    val bool = FilesUtils.filterByExtension("fkfj/ffkfj/fkfjkf/file.txt", "txtt")
+    val bool = LocalFiles.filterByExtension("fkfj/ffkfj/fkfjkf/file.txt", "txtt")
     bool shouldBe false
   }
 
@@ -94,7 +97,7 @@ class FilesUtilsSpec extends AnyFlatSpec with Matchers with BeforeAndAfter with 
     Files.createFile(new File(srcPath + "/d/file.txt").toPath)
     Files.createDirectories(new File(srcPath + "/d/e").toPath)
     Files.createFile(new File(srcPath + "/d/e/file.txt").toPath)
-    val result = FilesUtils.listNonEmptyFoldersRecursively(srcPath)
+    val result = run(localFiles.listNonEmptyFoldersRecursively(srcPath))
     result.toOption.get should contain theSameElementsAs List(
       srcPath + "/a",
       srcPath + "/c",
@@ -105,25 +108,25 @@ class FilesUtilsSpec extends AnyFlatSpec with Matchers with BeforeAndAfter with 
   }
 
   "FilesUtils.listNonEmptyFoldersRecursively" should "throw an exception" in {
-    val result = FilesUtils.listNonEmptyFoldersRecursively("")
+    val result = run(localFiles.listNonEmptyFoldersRecursively(""))
     result.swap.toOption.get shouldBe a[Throwable]
   }
 
   "FilesUtils.reversePathSeparator" should "reverse path separator" in {
-    val result = FilesUtils.reversePathSeparator("a\\b\\c")
+    val result = LocalFiles.reversePathSeparator("a\\b\\c")
     result shouldBe "a/b/c"
   }
 
   "FilesUtils.create" should "create a file" in {
     val time = System.currentTimeMillis().toString
     val srcPath = s"/tmp/data-highway/input-$time/dataset"
-    val result = FilesUtils.createFile(srcPath, "file.txt", "some content")
+    val result = run(localFiles.createFile(srcPath, "file.txt", "some content"))
     result.toOption.get shouldBe ()
-    FilesUtils.getLines(srcPath + "/file.txt").toOption.get.toList.head shouldBe "some content"
+    run(localFiles.getLines(srcPath + "/file.txt")).toOption.get.toList.head shouldBe "some content"
   }
 
   "FilesUtils.create" should "throw an exception" in {
-    val result = FilesUtils.createFile("", "", "some content")
+    val result = run(localFiles.createFile("", "", "some content"))
     result.swap.toOption.get shouldBe a[Throwable]
   }
 
@@ -133,10 +136,9 @@ class FilesUtilsSpec extends AnyFlatSpec with Matchers with BeforeAndAfter with 
     val destPath = s"/tmp/data-highway/processed-$time"
     Files.createDirectories(new File(srcPath).toPath)
     Files.createFile(new File(srcPath + "/file.txt").toPath)
-    val result = FilesUtils.movePathContent(srcPath, destPath)
+    val result = run(localFiles.movePathContent(srcPath, destPath))
     result.toOption.get.head shouldBe destPath
-    FilesUtils
-      .listFiles(List(destPath + "/dataset"))
+    run(localFiles.listFiles(List(destPath + "/dataset")))
       .toOption
       .get
       .head
@@ -149,10 +151,9 @@ class FilesUtilsSpec extends AnyFlatSpec with Matchers with BeforeAndAfter with 
     val destPath = s"/tmp/data-highway/processed-$time"
     Files.createDirectories(new File(srcPath).toPath)
     Files.createFile(new File(srcPath + "/file.txt").toPath)
-    val result = FilesUtils.movePathContent(srcPath + "/file.txt", destPath)
+    val result = run(localFiles.movePathContent(srcPath + "/file.txt", destPath))
     result.toOption.get.head shouldBe destPath
-    FilesUtils
-      .listFiles(List(destPath))
+    run(localFiles.listFiles(List(destPath)))
       .toOption
       .get
       .head
@@ -165,7 +166,7 @@ class FilesUtilsSpec extends AnyFlatSpec with Matchers with BeforeAndAfter with 
     val destPath = s"/tmp/data-highway/processed-$time"
     Files.createDirectories(new File(srcPath).toPath)
     Files.createFile(new File(srcPath + "/file.txt").toPath)
-    val result = FilesUtils.movePathContent(srcPath + "/non-existent", destPath + "/non-existent")
+    val result = run(localFiles.movePathContent(srcPath + "/non-existent", destPath + "/non-existent"))
     result.swap.toOption.get shouldBe a[Throwable]
   }
 
@@ -174,9 +175,8 @@ class FilesUtilsSpec extends AnyFlatSpec with Matchers with BeforeAndAfter with 
     val srcPath = s"/tmp/data-highway/input-$uuid/dataset"
     Files.createDirectories(new File(srcPath).toPath)
     Files.createFile(new File(srcPath + s"/file-*$uuid.txt").toPath)
-    FilesUtils.cleanup(srcPath)
-    FilesUtils
-      .listFiles(List(srcPath))
+    run(localFiles.cleanup(srcPath))
+    run(localFiles.listFiles(List(srcPath)))
       .toOption
       .get shouldBe List()
   }
@@ -189,7 +189,7 @@ class FilesUtilsSpec extends AnyFlatSpec with Matchers with BeforeAndAfter with 
     val out = new BufferedWriter(fstream)
     out.write("line1\nline2\nline3")
     out.close()
-    val result = FilesUtils.getLines(srcPath + s"/file-$time.txt").toOption.get.toList
+    val result = run(localFiles.getLines(srcPath + s"/file-$time.txt")).toOption.get.toList
     result shouldBe List("line1", "line2", "line3")
   }
 
@@ -204,7 +204,7 @@ class FilesUtilsSpec extends AnyFlatSpec with Matchers with BeforeAndAfter with 
     Files.createDirectories(new File(srcPath3).toPath)
     Files.createFile(new File(srcPath3 + "/file.txt").toPath)
 
-    val result = FilesUtils.filterNonEmptyFolders(List(srcPath1, srcPath2, srcPath3))
+    val result = run(localFiles.filterNonEmptyFolders(List(srcPath1, srcPath2, srcPath3)))
     result.toOption.get shouldBe List(srcPath1, srcPath3)
   }
 
@@ -214,7 +214,7 @@ class FilesUtilsSpec extends AnyFlatSpec with Matchers with BeforeAndAfter with 
     val srcPath2 = s"/tmp/data-highway/input-$time/dataset2"
     val srcPath3 = s"/tmp/data-highway/input-$time/dataset3"
 
-    val result = FilesUtils.filterNonEmptyFolders(List(srcPath1, srcPath2, srcPath3))
+    val result = run(localFiles.filterNonEmptyFolders(List(srcPath1, srcPath2, srcPath3)))
     result.swap.toOption.get shouldBe a[Throwable]
   }
 
@@ -223,7 +223,7 @@ class FilesUtilsSpec extends AnyFlatSpec with Matchers with BeforeAndAfter with 
     val srcPath = s"/tmp/data-highway/input-$time/dataset"
     Files.createDirectories(new File(srcPath).toPath)
     Files.createFile(new File(srcPath + "/file.txt").toPath)
-    val result = FilesUtils.getFileNameAndParentFolderFromPath(srcPath + "/file.txt", "txt")
+    val result = LocalFiles.getFileNameAndParentFolderFromPath(srcPath + "/file.txt", "txt")
     result shouldBe "dataset/file"
   }
 }

@@ -1,28 +1,24 @@
 package gn.oss.data.highway.engine.converter
 
-import com.typesafe.scalalogging.LazyLogging
-import gn.oss.data.highway.configs.HdfsUtils
+import cats.MonadThrow
+import cats.syntax.all.*
+import gn.oss.data.highway.algebras.{DataFrames, HdfsFiles, LocalFiles}
+import gn.oss.data.highway.engine.Routes
 import gn.oss.data.highway.models
 import gn.oss.data.highway.models.DataHighwayRuntimeException.MustHaveFileSystemAndSaveModeError
-import gn.oss.data.highway.models._
-import gn.oss.data.highway.utils.{DataFrameUtils, FilesUtils, HdfsUtils, SharedUtils}
-import org.apache.hadoop.fs.FileSystem
+import gn.oss.data.highway.models.{Consistency, DataHighwaySuccessResponse, DataType, HDFS, Local, Storage, XLSX}
 import org.apache.spark.sql.SaveMode
-import cats.implicits._
+import org.typelevel.log4cats.Logger
 
 import java.io.File
 
-object FileConverter extends HdfsUtils with LazyLogging {
+/** File to file conversion. */
+class FileConverter[F[_]: MonadThrow: Logger](local: LocalFiles[F], hdfs: HdfsFiles[F], frames: DataFrames[F]) {
 
   /**
-    * Converts the input dataset
+    * Converts one dataset to another format.
     *
-    * @param inputDataType The input data type path
-    * @param inputPath The input path
-    * @param outputDataType The input data type path
-    * @param outputPath The input path
-    * @param saveMode The file saving mode
-    * @return Path as String, otherwise an Throwable
+    * @return The input path
     */
   def convert(
     inputDataType: DataType,
@@ -30,126 +26,72 @@ object FileConverter extends HdfsUtils with LazyLogging {
     outputDataType: DataType,
     outputPath: String,
     saveMode: SaveMode
-  ): Either[Throwable, String] = {
-    for {
-      dataframe <- DataFrameUtils.loadDataFrame(inputDataType, inputPath)
-      _ <- DataFrameUtils.saveDataFrame(dataframe, outputDataType, outputPath, saveMode)
-    } yield inputPath
-  }
+  ): F[String] =
+    frames.load(inputDataType, inputPath).flatMap(frames.save(_, outputDataType, outputPath, saveMode)).as(inputPath)
 
   /**
-    * Handles the file-to-file route
-    *
-    * @param input The input DataHighway File Entity
-    * @param output The output DataHighway File Entity
-    * @param storage The file system storage : It can be Local or HDFS
-    * @param consistency The file saving mode
-    * @return DataHighwaySuccessResponse, otherwise a DataHighwayErrorResponse
+    * Converts every dataset (sub-folder, or file for XLSX) under the input path, moves each converted input to the
+    * `processed` folder next to the input folder, then empties the input folder.
     */
   def handleChannel(
     input: models.File,
     output: models.File,
     storage: Option[Storage],
     consistency: Option[Consistency]
-  ): Either[DataHighwayErrorResponse, DataHighwaySuccessResponse] = {
+  ): F[DataHighwaySuccessResponse] = {
     val basePath = new File(input.path).getParent
     (storage, consistency) match {
-      case (Some(filesystem), Some(consist)) =>
-        filesystem match {
-          case Local => handleLocalFS(input, output, basePath, consist.toSaveMode)
-          case HDFS  => handleHDFS(input, output, basePath, consist.toSaveMode, fs)
-        }
-      case (_, _) => Left(MustHaveFileSystemAndSaveModeError)
+      case (Some(Local), Some(consist)) => Routes.respond(input, output)(localFS(input, output, basePath, consist.toSaveMode))
+      case (Some(HDFS), Some(consist))  => Routes.respond(input, output)(hdfsFS(input, output, basePath, consist.toSaveMode))
+      case _                            => MonadThrow[F].raiseError(MustHaveFileSystemAndSaveModeError)
     }
   }
 
-  /**
-    * Handles data conversion for HDFS
-    *
-    * @param input The input DataHighway File Entity
-    * @param output The output DataHighway File Entity
-    * @param basePath The base path for input, output and processed folders
-    * @param saveMode The file saving mode
-    * @param fs The provided File System
-    * @return DataHighwaySuccessResponse, otherwise a DataHighwayErrorResponse
-    */
-  private def handleHDFS(
-    input: models.File,
-    output: models.File,
-    basePath: String,
-    saveMode: SaveMode,
-    fs: FileSystem
-  ): Either[DataHighwayErrorResponse, DataHighwaySuccessResponse] = {
-    val result = for {
-      folders <- HdfsUtils.listFolders(fs, input.path)
-      _ = logger.info("Folders to be processed : " + folders)
-      filtered <- HdfsUtils.filterNonEmptyFolders(fs, folders)
-      result <- input.dataType match {
+  private def hdfsFS(input: models.File, output: models.File, basePath: String, saveMode: SaveMode): F[Unit] =
+    for {
+      folders <- hdfs.listFolders(input.path)
+      _ <- Logger[F].info(s"Folders to be processed : $folders")
+      filtered <- hdfs.filterNonEmptyFolders(folders)
+      _ <- input.dataType match {
         case XLSX =>
-          filtered.traverse(subFolder => {
-            HdfsUtils
-              .listFiles(fs, subFolder)
-              .traverse(file => {
-                val fullOutputPath = s"${output.path}/${FilesUtils.getFileNameAndParentFolderFromPath(file)}"
-                convert(input.dataType, file, output.dataType, fullOutputPath, saveMode)
-              })
-              .flatMap(_ => HdfsUtils.movePathContent(fs, subFolder, basePath))
-          })
+          filtered.traverse_ { subFolder =>
+            hdfs.listFiles(subFolder).flatMap(_.traverse_ { file =>
+              val fullOutputPath = s"${output.path}/${LocalFiles.getFileNameAndParentFolderFromPath(file)}"
+              convert(input.dataType, file, output.dataType, fullOutputPath, saveMode)
+            }) >> hdfs.movePathContent(subFolder, basePath)
+          }
         case _ =>
-          filtered
-            .traverse(subFolder => {
-              val fullOutputPath = s"${output.path}/${subFolder.split("/").last}"
-              convert(input.dataType, subFolder, output.dataType, fullOutputPath, saveMode)
-                .flatMap(_ => HdfsUtils.movePathContent(fs, subFolder, basePath))
-            })
+          filtered.traverse_ { subFolder =>
+            val fullOutputPath = s"${output.path}/${subFolder.split("/").last}"
+            convert(input.dataType, subFolder, output.dataType, fullOutputPath, saveMode) >>
+              hdfs.movePathContent(subFolder, basePath)
+          }
       }
-      _ = HdfsUtils.cleanup(fs, input.path)
-    } yield result
-    SharedUtils.constructIOResponse(input, output, result)
-  }
+      _ <- hdfs.cleanup(input.path)
+    } yield ()
 
-  /**
-    * Handles data conversion for Local File System
-    *
-    * @param input The input DataHighway File Entity
-    * @param output The output DataHighway File Entity
-    * @param basePath The base path for input, output and processed folders
-    * @param saveMode The file saving mode
-    * @return DataHighwaySuccessResponse, otherwise a DataHighwayErrorResponse
-    */
-  private def handleLocalFS(
-    input: models.File,
-    output: models.File,
-    basePath: String,
-    saveMode: SaveMode
-  ): Either[DataHighwayErrorResponse, DataHighwaySuccessResponse] = {
-    val result = for {
-      folders <- FilesUtils.listNonEmptyFoldersRecursively(input.path)
-      _ = logger.info("Folders to be processed : " + folders)
-      filtered <- FilesUtils.filterNonEmptyFolders(folders)
-      res <- input.dataType match {
+  private def localFS(input: models.File, output: models.File, basePath: String, saveMode: SaveMode): F[Unit] =
+    for {
+      folders <- local.listNonEmptyFoldersRecursively(input.path)
+      _ <- Logger[F].info(s"Folders to be processed : $folders")
+      filtered <- local.filterNonEmptyFolders(folders)
+      _ <- input.dataType match {
         case XLSX =>
-          for {
-            files <- FilesUtils.listFiles(filtered)
-            processedFolders <- files.traverse(file => {
-              val fullOutputPath = s"${output.path}/${FilesUtils.getFileNameAndParentFolderFromPath(file.toURI.getPath)}"
-              convert(input.dataType, file.toURI.getPath, output.dataType, fullOutputPath, saveMode)
-                .flatMap(subInputFolder => {
-                  val baseFolderName =
-                    s"${new File(subInputFolder).getParentFile.toURI.getPath.split("/").takeRight(1).mkString("/")}"
-                  FilesUtils.movePathContent(subInputFolder, s"$basePath/processed/$baseFolderName")
-                })
-            })
-          } yield processedFolders
-        case _ =>
-          filtered.traverse(subFolder => {
-            val fullOutPutPath = s"${output.path}/${FilesUtils.reversePathSeparator(subFolder).split("/").last}"
-            convert(input.dataType, subFolder, output.dataType, fullOutPutPath, saveMode)
-              .flatMap(subInputFolder => FilesUtils.movePathContent(subInputFolder, s"$basePath/processed"))
+          local.listFiles(filtered).flatMap(_.traverse_ { file =>
+            val path = file.toURI.getPath
+            val fullOutputPath = s"${output.path}/${LocalFiles.getFileNameAndParentFolderFromPath(path)}"
+            convert(input.dataType, path, output.dataType, fullOutputPath, saveMode).flatMap { converted =>
+              val parentFolder = new File(converted).getParentFile.toURI.getPath.split("/").takeRight(1).mkString("/")
+              local.movePathContent(converted, s"$basePath/processed/$parentFolder")
+            }
           })
+        case _ =>
+          filtered.traverse_ { subFolder =>
+            val fullOutputPath = s"${output.path}/${LocalFiles.reversePathSeparator(subFolder).split("/").last}"
+            convert(input.dataType, subFolder, output.dataType, fullOutputPath, saveMode)
+              .flatMap(converted => local.movePathContent(converted, s"$basePath/processed"))
+          }
       }
-      _ = FilesUtils.cleanup(input.path)
-    } yield res
-    SharedUtils.constructIOResponse(input, output, result)
-  }
+      _ <- local.cleanup(input.path)
+    } yield ()
 }

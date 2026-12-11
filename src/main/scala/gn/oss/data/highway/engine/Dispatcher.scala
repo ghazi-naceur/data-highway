@@ -1,6 +1,11 @@
 package gn.oss.data.highway.engine
 
-import com.typesafe.scalalogging.LazyLogging
+import cats.MonadThrow
+import cats.effect.{ExitCode, IO, IOApp}
+import cats.syntax.all.*
+import com.typesafe.config.{ConfigFactory, ConfigRenderOptions}
+import gn.oss.data.highway.DataHighway
+import gn.oss.data.highway.configs.AppConfig
 import gn.oss.data.highway.engine.converter.FileConverter
 import gn.oss.data.highway.engine.extractors.{DBConnectorExtractor, ElasticExtractor, KafkaExtractor}
 import gn.oss.data.highway.engine.ops.{ElasticAdminOps, KafkaAdminOps}
@@ -8,59 +13,89 @@ import gn.oss.data.highway.engine.sinks.{DBConnectorSink, ElasticSink, KafkaSink
 import gn.oss.data.highway.models.DataHighwayRuntimeException.RouteError
 import gn.oss.data.highway.models.{
   Channel,
-  Consistency,
   DBConnector,
-  DataHighwayErrorResponse,
   DataHighwaySuccessResponse,
   ElasticOps,
   Elasticsearch,
   File,
+  JsonCodecs,
   Kafka,
   KafkaOps,
-  Output,
-  Route,
-  Storage
+  PureKafkaConsumer,
+  PureKafkaStreamsConsumer,
+  Route
 }
-import org.apache.log4j.BasicConfigurator
-import com.typesafe.config.{ConfigFactory, ConfigRenderOptions}
-import gn.oss.data.highway.models.JsonCodecs
+import org.typelevel.log4cats.Logger
 
-object Dispatcher extends LazyLogging {
+/** Sends each route or operation to the engine part that handles it. */
+class Dispatcher[F[_]: MonadThrow: Logger](
+  fileConverter: FileConverter[F],
+  dbConnectorSink: DBConnectorSink[F],
+  elasticSink: ElasticSink[F],
+  kafkaSink: KafkaSink[F],
+  dbConnectorExtractor: DBConnectorExtractor[F],
+  elasticExtractor: ElasticExtractor[F],
+  kafkaExtractor: KafkaExtractor[F],
+  elasticAdminOps: ElasticAdminOps[F],
+  kafkaAdminOps: KafkaAdminOps[F]
+) {
 
-  def main(args: Array[String]): Unit = {
-    BasicConfigurator.configure()
-    // The `route` block uses the same format as the REST API's request body (README, "Request format").
-    val json = ConfigFactory.load().getValue("route").render(ConfigRenderOptions.concise())
-    io.circe.jawn.parse(json).flatMap(_.as[Route](using JsonCodecs.routeDecoder)) match {
-      case Right(route)                         => apply(route)
-      case Left(invalid: io.circe.DecodingFailure) =>
-        throw new IllegalArgumentException(s"Invalid route in the configuration: ${JsonCodecs.describe(invalid)}")
-      case Left(error) => throw new IllegalArgumentException(s"Invalid route in the configuration: ${error.getMessage}")
+  def apply(channel: Channel): F[DataHighwaySuccessResponse] =
+    Logger[F].info(s"$channel route is activated ...") >> {
+      channel match {
+        case ElasticOps(operation) => elasticAdminOps.execute(operation)
+        case KafkaOps(operation)   => kafkaAdminOps.execute(operation)
+        case Route(input: File, output: File, storage, saveMode) =>
+          fileConverter.handleChannel(input, output, storage, saveMode)
+        case Route(input: File, output: DBConnector, storage, saveMode) =>
+          dbConnectorSink.handleDBConnectorChannel(input, output, storage, saveMode)
+        case Route(input: File, output: Elasticsearch, storage, _) =>
+          elasticSink.handleElasticsearchChannel(input, output, storage)
+        case Route(input: File, output: Kafka, storage, _) =>
+          kafkaSink.handleKafkaChannel(input, output, storage)
+        case Route(input: DBConnector, output, _, saveMode) =>
+          dbConnectorExtractor.extractRows(input, output, saveMode)
+        case Route(input: Elasticsearch, output, storage, saveMode) =>
+          elasticExtractor.saveDocuments(input, output, storage, saveMode)
+        case Route(input: Kafka, output: Kafka, _, _) => kafkaSink.mirrorTopic(input, output)
+        case Route(input: Kafka, output, storage, saveMode) =>
+          kafkaExtractor.consumeFromTopic(input, output, storage, saveMode)
+        case _ => MonadThrow[F].raiseError(RouteError)
+      }
     }
-  }
+}
 
-  def apply(route: Channel): Either[DataHighwayErrorResponse, DataHighwaySuccessResponse] = {
-    logger.info(s"${route.toString} route is activated ...")
+/**
+  * Runs the route in the configuration's `route` block (the REST API's request format, see the README) and exits;
+  * a route that starts a background job keeps running until stopped.
+  */
+object Dispatcher extends IOApp {
+
+  def run(args: List[String]): IO[ExitCode] =
+    for {
+      config <- AppConfig.load[IO]
+      route <- readRoute
+      _ <- DataHighway.resource[IO](config).use { dispatcher =>
+        dispatcher(route).flatMap(response => IO.println(response)) >> IO.whenA(runsInBackground(route))(IO.never)
+      }
+    } yield ExitCode.Success
+
+  private val readRoute: IO[Route] =
+    IO.blocking(ConfigFactory.load().getValue("route").render(ConfigRenderOptions.concise())).flatMap { json =>
+      io.circe.jawn.parse(json).flatMap(_.as[Route](using JsonCodecs.routeDecoder)) match {
+        case Right(route) => IO.pure(route)
+        case Left(invalid: io.circe.DecodingFailure) =>
+          IO.raiseError(new IllegalArgumentException(s"Invalid route in the configuration: ${JsonCodecs.describe(invalid)}"))
+        case Left(error) =>
+          IO.raiseError(new IllegalArgumentException(s"Invalid route in the configuration: ${error.getMessage}"))
+      }
+    }
+
+  /** Kafka-to-Kafka mirrors and the continuous Kafka consumers run as background jobs. */
+  private def runsInBackground(route: Route): Boolean =
     route match {
-      case ElasticOps(operation) => ElasticAdminOps.execute(operation)
-      case KafkaOps(operation)   => KafkaAdminOps.execute(operation)
-      case Route(input: File, output: File, storage: Option[Storage], saveMode: Option[Consistency]) =>
-        FileConverter.handleChannel(input, output, storage, saveMode)
-      case Route(input: File, output: DBConnector, storage: Option[Storage], saveMode: Option[Consistency]) =>
-        DBConnectorSink.handleDBConnectorChannel(input, output, storage, saveMode)
-      case Route(input: File, output: Elasticsearch, storage: Option[Storage], _: Option[Consistency]) =>
-        ElasticSink.handleElasticsearchChannel(input, output, storage)
-      case Route(input: File, output: Kafka, storage: Option[Storage], _: Option[Consistency]) =>
-        KafkaSink.handleKafkaChannel(input, output, storage)
-      case Route(input: DBConnector, output: Output, _: Option[Storage], saveMode: Option[Consistency]) =>
-        DBConnectorExtractor.extractRows(input, output, saveMode)
-      case Route(input: Elasticsearch, output: Output, storage: Option[Storage], saveMode: Option[Consistency]) =>
-        ElasticExtractor.saveDocuments(input, output, storage, saveMode)
-      case Route(input: Kafka, output: Kafka, _: Option[Storage], _: Option[Consistency]) =>
-        KafkaSink.mirrorTopic(input, output)
-      case Route(input: Kafka, output: Output, storage: Option[Storage], saveMode: Option[Consistency]) =>
-        KafkaExtractor.consumeFromTopic(input, output, storage, saveMode)
-      case _ => Left(RouteError)
+      case Route(_: Kafka, _: Kafka, _, _) => true
+      case Route(Kafka(_, Some(_: PureKafkaConsumer | _: PureKafkaStreamsConsumer)), _, _, _) => true
+      case _ => false
     }
-  }
 }

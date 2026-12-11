@@ -42,7 +42,7 @@ class KafkaExtractorSpec
 //          null
 //        )
 //
-//        val result = FilesUtils.listFiles(List(s"/tmp/data-highway/kafka-to-file/$time"))
+//        val result = run(localFiles.listFiles(List(s"/tmp/data-highway/kafka-to-file/$time")))
 //        result.toOption.get.size shouldBe 3
       }
     }
@@ -78,7 +78,7 @@ class KafkaExtractorSpec
 //          Earliest
 //        )
 //
-//        val result = FilesUtils.listFiles(List(s"/tmp/data-highway/kafka-to-file/$time"))
+//        val result = run(localFiles.listFiles(List(s"/tmp/data-highway/kafka-to-file/$time")))
 //        result.toOption.get.size shouldBe 3
       }
     }

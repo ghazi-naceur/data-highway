@@ -1,10 +1,11 @@
 package gn.oss.data.highway.engine
 
+import gn.oss.data.highway.algebras.{HdfsFiles, LocalFiles}
+import cats.effect.IO
+import cats.effect.unsafe.implicits.global
 import com.github.mrpowers.spark.fast.tests.DatasetComparer
-import gn.oss.data.highway.engine.converter.FileConverter
 import gn.oss.data.highway.helper.TestHelper
 import gn.oss.data.highway.models.{AVRO, CSV, JSON, Lzo, ORC, PARQUET, XLSX, XML, Zlib}
-import gn.oss.data.highway.utils.DataFrameUtils
 import org.apache.spark.sql.SaveMode
 import org.scalatest.BeforeAndAfterEach
 import org.scalatest.flatspec.AnyFlatSpec
@@ -17,16 +18,15 @@ class OrcSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach with
   }
 
   "BasicSink.convert" should "convert parquet to orc" in {
-    FileConverter.convert(
+    fileConverter.convert(
       PARQUET(None),
       parquetFolder + "input/mock-data-2",
       ORC(Some(Lzo)),
       orcFolder + "output/mock-data-2",
       SaveMode.Overwrite
-    )
+    ).unsafeRunSync()
     val actual =
-      DataFrameUtils
-        .loadDataFrame(ORC(None), orcFolder + "output/mock-data-2")
+      run(frames.load(ORC(None), orcFolder + "output/mock-data-2"))
         .toOption
         .get
         .orderBy("id")
@@ -35,16 +35,15 @@ class OrcSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach with
   }
 
   "BasicSink.convert" should "convert json to orc" in {
-    FileConverter.convert(
+    fileConverter.convert(
       JSON,
       jsonFolder + "input/mock-data-2",
       ORC(Some(Zlib)),
       orcFolder + "output/mock-data-2",
       SaveMode.Overwrite
-    )
+    ).unsafeRunSync()
     val actual =
-      DataFrameUtils
-        .loadDataFrame(ORC(None), orcFolder + "output/mock-data-2")
+      run(frames.load(ORC(None), orcFolder + "output/mock-data-2"))
         .toOption
         .get
         .orderBy("id")
@@ -53,16 +52,15 @@ class OrcSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach with
   }
 
   "BasicSink.convert" should "convert avro to orc" in {
-    FileConverter.convert(
+    fileConverter.convert(
       AVRO,
       avroFolder + "input/mock-data-2",
       ORC(Some(Zlib)),
       orcFolder + "output/mock-data-2",
       SaveMode.Overwrite
-    )
+    ).unsafeRunSync()
     val actual =
-      DataFrameUtils
-        .loadDataFrame(ORC(None), orcFolder + "output/mock-data-2")
+      run(frames.load(ORC(None), orcFolder + "output/mock-data-2"))
         .toOption
         .get
         .orderBy("id")
@@ -72,16 +70,15 @@ class OrcSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach with
   }
 
   "BasicSink.convert" should "convert csv to orc" in {
-    FileConverter.convert(
+    fileConverter.convert(
       CSV(inferSchema = true, header = true, ";"),
       csvFolder + "input/mock-data-2",
       ORC(Some(Zlib)),
       orcFolder + "output/mock-data-2",
       SaveMode.Overwrite
-    )
+    ).unsafeRunSync()
     val actual =
-      DataFrameUtils
-        .loadDataFrame(ORC(None), orcFolder + "output/mock-data-2")
+      run(frames.load(ORC(None), orcFolder + "output/mock-data-2"))
         .toOption
         .get
         .orderBy("id")
@@ -91,16 +88,15 @@ class OrcSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach with
   }
 
   "BasicSink.convert" should "convert xml to orc" in {
-    FileConverter.convert(
+    fileConverter.convert(
       XML("persons", "person"),
       xmlFolder + "input/mock-data-2",
       ORC(Some(Zlib)),
       orcFolder + "output/mock-data-2",
       SaveMode.Overwrite
-    )
+    ).unsafeRunSync()
     val actual =
-      DataFrameUtils
-        .loadDataFrame(ORC(None), orcFolder + "output/mock-data-2")
+      run(frames.load(ORC(None), orcFolder + "output/mock-data-2"))
         .toOption
         .get
         .orderBy("id")
@@ -110,16 +106,15 @@ class OrcSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach with
   }
 
   "BasicSink.convert" should "convert xlsx to orc" in {
-    FileConverter.convert(
+    fileConverter.convert(
       XLSX,
       xlsxFolder + "input/folder1/mock-xlsx-data-13.xlsx",
       ORC(Some(Zlib)),
       orcFolder + "output/folder1/mock-xlsx-data-13",
       SaveMode.Overwrite
-    )
+    ).unsafeRunSync()
     val actual =
-      DataFrameUtils
-        .loadDataFrame(ORC(None), orcFolder + "output/folder1/mock-xlsx-data-13")
+      run(frames.load(ORC(None), orcFolder + "output/folder1/mock-xlsx-data-13"))
         .toOption
         .get
         .orderBy("id")

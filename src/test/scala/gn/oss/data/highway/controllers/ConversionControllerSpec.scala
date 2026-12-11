@@ -2,19 +2,30 @@ package gn.oss.data.highway.controllers
 
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
+import gn.oss.data.highway.models.{Channel, DataHighwayError, DataHighwaySuccess, DataHighwaySuccessResponse}
 import io.circe.Json
 import io.circe.parser.parse
 import org.http4s.{Method, Request, Status, Uri}
 import org.http4s.implicits._
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import org.typelevel.log4cats.Logger
+import org.typelevel.log4cats.noop.NoOpLogger
 
-/** The request-validation paths: these never reach Spark. */
+/** The HTTP layer, with a stub in place of the engine. */
 class ConversionControllerSpec extends AnyFlatSpec with Matchers {
 
-  private def post(path: String, body: String): (Status, Json) = {
+  private given Logger[IO] = NoOpLogger[IO]
+
+  private val succeeds: Channel => IO[DataHighwaySuccessResponse] = _ => IO.pure(DataHighwaySuccess("in", "out"))
+
+  private val validRoute =
+    """{"input": {"file": {"path": "/in", "format": "json"}}, "output": {"file": {"path": "/out", "format": "csv"}},
+      | "storage": "local", "save-mode": "overwrite"}""".stripMargin
+
+  private def post(path: String, body: String, dispatch: Channel => IO[DataHighwaySuccessResponse] = succeeds): (Status, Json) = {
     val request = Request[IO](Method.POST, uri"http://localhost".withPath(Uri.Path.unsafeFromString(path))).withEntity(body)
-    val response = ConversionController.httpRequests.run(request).unsafeRunSync()
+    val response = new ConversionController[IO](dispatch).httpRequests.run(request).unsafeRunSync()
     (response.status, parse(response.as[String].unsafeRunSync()).toOption.get)
   }
 
@@ -43,6 +54,22 @@ class ConversionControllerSpec extends AnyFlatSpec with Matchers {
     val (status, body) = post("/conversion/route", """{"route": {"input": {"type": "file"}}}""")
     status shouldBe Status.BadRequest
     body.hcursor.get[String]("cause") shouldBe Right("unknown field 'route': expected input, output, storage, save-mode")
+  }
+
+  it should "answer 200 with the result of a valid route" in {
+    post("/conversion/route", validRoute) shouldBe
+      (Status.Ok, Json.obj("input" -> Json.fromString("in"), "output" -> Json.fromString("out")))
+  }
+
+  it should "answer 500 with the error when the route fails" in {
+    val failing: Channel => IO[DataHighwaySuccessResponse] = _ => IO.raiseError(DataHighwayError("No luck.", "Some cause."))
+    post("/conversion/route", validRoute, failing) shouldBe
+      (Status.InternalServerError, Json.obj("error" -> Json.fromString("No luck."), "cause" -> Json.fromString("Some cause.")))
+  }
+
+  it should "answer 500 with a JSON error for an unexpected failure too" in {
+    val crashing: Channel => IO[DataHighwaySuccessResponse] = _ => IO.raiseError(new IllegalStateException("boom"))
+    post("/conversion/route", validRoute, crashing) shouldBe (Status.InternalServerError, Json.obj("error" -> Json.fromString("boom")))
   }
 
   "POST /conversion/query" should "answer 400 for an unknown operation" in {

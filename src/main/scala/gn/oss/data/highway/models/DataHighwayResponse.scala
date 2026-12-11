@@ -14,7 +14,9 @@ case class DataHighwayKafkaResponse(topic: String, description: String) extends 
 case class DataHighwayKafkaTopicsListResponse(topics: List[String], description: String)
     extends DataHighwaySuccessResponse
 
-case class DataHighwayError(message: String, cause: String) extends DataHighwayErrorResponse
+case class DataHighwayError(message: String, cause: String)
+    extends Exception(if (cause.isEmpty) message else s"$message $cause")
+    with DataHighwayErrorResponse
 object DataHighwayError {
   def prettyError(thr: Throwable): String =
     s"""

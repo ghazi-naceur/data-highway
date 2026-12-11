@@ -1,10 +1,11 @@
 package gn.oss.data.highway.engine
 
+import gn.oss.data.highway.algebras.{HdfsFiles, LocalFiles}
+import cats.effect.IO
+import cats.effect.unsafe.implicits.global
 import com.github.mrpowers.spark.fast.tests.DatasetComparer
-import gn.oss.data.highway.engine.converter.FileConverter
 import gn.oss.data.highway.helper.TestHelper
 import gn.oss.data.highway.models.{AVRO, CSV, JSON, ORC, PARQUET, Snappy, XLSX, XML}
-import gn.oss.data.highway.utils.DataFrameUtils
 import org.apache.spark.sql.SaveMode
 import org.scalatest.BeforeAndAfterEach
 import org.scalatest.flatspec.AnyFlatSpec
@@ -17,16 +18,15 @@ class ParquetSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach 
   }
 
   "BasicSink.convert" should "convert csv to parquet" in {
-    FileConverter.convert(
+    fileConverter.convert(
       CSV(inferSchema = true, header = true, ";"),
       csvFolder + "input/mock-data-2",
       PARQUET(Some(Snappy)),
       parquetFolder + "output/mock-data-2",
       SaveMode.Overwrite
-    )
+    ).unsafeRunSync()
     val actual =
-      DataFrameUtils
-        .loadDataFrame(PARQUET(None), parquetFolder + "output/mock-data-2")
+      run(frames.load(PARQUET(None), parquetFolder + "output/mock-data-2"))
         .toOption
         .get
         .orderBy("id")
@@ -35,16 +35,15 @@ class ParquetSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach 
   }
 
   "BasicSink.convert" should "convert avro to parquet" in {
-    FileConverter.convert(
+    fileConverter.convert(
       AVRO,
       avroFolder + "input/mock-data-2",
       PARQUET(Some(Snappy)),
       parquetFolder + "output/mock-data-2",
       SaveMode.Overwrite
-    )
+    ).unsafeRunSync()
     val actual =
-      DataFrameUtils
-        .loadDataFrame(PARQUET(None), parquetFolder + "output/mock-data-2")
+      run(frames.load(PARQUET(None), parquetFolder + "output/mock-data-2"))
         .toOption
         .get
         .orderBy("id")
@@ -53,17 +52,15 @@ class ParquetSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach 
   }
 
   "BasicSink.convert" should "convert orc to parquet" in {
-    FileConverter
-      .convert(
+    fileConverter.convert(
         ORC(None),
         orcFolder + "input/mock-data-2",
         PARQUET(Some(Snappy)),
         parquetFolder + "output/mock-data-2",
         SaveMode.Overwrite
-      )
+      ).unsafeRunSync()
     val actual =
-      DataFrameUtils
-        .loadDataFrame(PARQUET(None), parquetFolder + "output/mock-data-2")
+      run(frames.load(PARQUET(None), parquetFolder + "output/mock-data-2"))
         .toOption
         .get
         .orderBy("id")
@@ -73,16 +70,15 @@ class ParquetSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach 
   }
 
   "BasicSink.convert" should "convert json to parquet" in {
-    FileConverter.convert(
+    fileConverter.convert(
       JSON,
       jsonFolder + "input/mock-data-2",
       PARQUET(Some(Snappy)),
       parquetFolder + "output/mock-data-2",
       SaveMode.Overwrite
-    )
+    ).unsafeRunSync()
     val actual =
-      DataFrameUtils
-        .loadDataFrame(PARQUET(None), parquetFolder + "output/mock-data-2")
+      run(frames.load(PARQUET(None), parquetFolder + "output/mock-data-2"))
         .toOption
         .get
         .orderBy("id")
@@ -92,16 +88,15 @@ class ParquetSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach 
   }
 
   "BasicSink.convert" should "convert xml to parquet" in {
-    FileConverter.convert(
+    fileConverter.convert(
       XML("persons", "person"),
       xmlFolder + "input/mock-data-2",
       PARQUET(Some(Snappy)),
       parquetFolder + "output/mock-data-2",
       SaveMode.Overwrite
-    )
+    ).unsafeRunSync()
     val actual =
-      DataFrameUtils
-        .loadDataFrame(PARQUET(None), parquetFolder + "output/mock-data-2")
+      run(frames.load(PARQUET(None), parquetFolder + "output/mock-data-2"))
         .toOption
         .get
         .orderBy("id")
@@ -111,16 +106,15 @@ class ParquetSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach 
   }
 
   "BasicSink.convert" should "convert xlsx to parquet" in {
-    FileConverter.convert(
+    fileConverter.convert(
       XLSX,
       xlsxFolder + "input/folder1/mock-xlsx-data-13.xlsx",
       PARQUET(Some(Snappy)),
       parquetFolder + "output/folder1/mock-xlsx-data-13",
       SaveMode.Overwrite
-    )
+    ).unsafeRunSync()
     val actual =
-      DataFrameUtils
-        .loadDataFrame(PARQUET(None), parquetFolder + "output/folder1/mock-xlsx-data-13")
+      run(frames.load(PARQUET(None), parquetFolder + "output/folder1/mock-xlsx-data-13"))
         .toOption
         .get
         .orderBy("id")

@@ -1,35 +1,29 @@
 package gn.oss.data.highway.engine.extractors
 
-import java.time.Duration
-import java.util.UUID
-import org.apache.kafka.streams.KafkaStreams
-import org.apache.spark.sql.{SaveMode, SparkSession}
-import java.util.concurrent.{Executors, ThreadFactory, TimeUnit}
-import cats.implicits._
-import com.typesafe.scalalogging.LazyLogging
-import gn.oss.data.highway.configs.HdfsUtils
+import cats.effect.{Async, Resource}
+import cats.syntax.all.*
+import gn.oss.data.highway.algebras.{DataFrames, HdfsFiles, Jobs, KafkaClient, LocalFiles, Workspace}
+import gn.oss.data.highway.engine.Routes
 import gn.oss.data.highway.engine.converter.FileConverter
+import gn.oss.data.highway.engine.ops.KafkaAdminOps
 import gn.oss.data.highway.engine.sinks.{DBConnectorSink, ElasticSink}
 import gn.oss.data.highway.models.DataHighwayRuntimeException.{
   KafkaConsumerMissingModeError,
+  KafkaConsumerSupportModeError,
   MustHaveSaveModeError,
   MustNotHaveSaveModeError
 }
 import gn.oss.data.highway.models.{
   Cassandra,
   Consistency,
-  DataHighwayErrorResponse,
   DataHighwaySuccessResponse,
-  Earliest,
   Elasticsearch,
   File,
   HDFS,
   JSON,
   Kafka,
   KafkaConsumer,
-  Latest,
   Local,
-  Offset,
   Output,
   Postgres,
   PureKafkaConsumer,
@@ -38,310 +32,118 @@ import gn.oss.data.highway.models.{
   Storage,
   TemporaryLocation
 }
-import gn.oss.data.highway.utils.DataFrameUtils.sparkSession
-import gn.oss.data.highway.utils._
-import org.apache.hadoop.fs.FileSystem
+import org.apache.spark.sql.SaveMode
+import org.typelevel.log4cats.Logger
 
-import scala.concurrent.duration.DurationInt
-import scala.jdk.CollectionConverters._
-import scala.language.postfixOps
+import scala.concurrent.duration.*
 
-object KafkaExtractor extends HdfsUtils with LazyLogging {
-
-  /**
-    * Runs `task` now, then 5 seconds after each run ends, on its own daemon thread, until the JVM stops.
-    * A failing run is logged and the next one still happens.
-    */
-  private def everyFiveSeconds(name: String)(task: => Any): Unit = {
-    val daemon: ThreadFactory = (runnable: Runnable) => {
-      val thread = new Thread(runnable, name)
-      thread.setDaemon(true)
-      thread
-    }
-    val run: Runnable = () =>
-      try task
-      catch { case scala.util.control.NonFatal(thr) => logger.error(s"$name: run failed, retrying in 5 seconds", thr) }
-    Executors.newSingleThreadScheduledExecutor(daemon).scheduleWithFixedDelay(run, 0, 5, TimeUnit.SECONDS)
-    ()
-  }
+/** Kafka to files, databases or Elasticsearch: once (Spark), or continuously in the background. */
+class KafkaExtractor[F[_]: Async: Logger](
+  local: LocalFiles[F],
+  hdfs: HdfsFiles[F],
+  frames: DataFrames[F],
+  kafka: KafkaClient[F],
+  kafkaAdmin: KafkaAdminOps[F],
+  workspace: Workspace[F],
+  jobs: Jobs[F],
+  fileConverter: FileConverter[F],
+  dbConnectorSink: DBConnectorSink[F],
+  elasticSink: ElasticSink[F]
+) {
+  private val F = Async[F]
 
   /**
-    * Consumes data from a topic
-    *
-    * @param input The input Kafka entity
-    * @param output The output File entity
-    * @param storage The output file system storage
-    * @return DataHighwayResponse, otherwise a DataHighwayErrorResponse
+    * The topic's records are staged as JSON files in a temporary folder, which is then sent to the output.
+    *  - Pure Kafka consumer: polls every 5 seconds, in the background.
+    *  - Kafka Streams consumer: handles each record as it arrives, in the background.
+    *  - Spark Kafka plugin: reads the topic once, before returning.
     */
   def consumeFromTopic(
     input: Kafka,
     output: Output,
     storage: Option[Storage],
     consistency: Option[Consistency]
-  ): Either[DataHighwayErrorResponse, DataHighwaySuccessResponse] = {
-    val temporaryLocation = SharedUtils.setTempoFilePath("kafka-extractor", storage)
-    val consumer = input.kafkaMode.asInstanceOf[Option[KafkaConsumer]]
-    val fileSystem = SharedUtils.setFileSystem(output, storage)
-    consumer match {
-      case Some(kafkaConsumer) =>
-        KafkaUtils.verifyTopicExistence(input.topic, kafkaConsumer.brokers) match {
-          case Right(_) =>
-            kafkaConsumer match {
-              case PureKafkaConsumer(brokers, consGroup, offset) =>
-                // Continuous job - to be triggered once
-                val result =
-                  Either.catchNonFatal(everyFiveSeconds(s"kafka-consumer-${input.topic}") {
-                    sinkWithPureKafkaConsumer(
-                      input.topic,
-                      output,
-                      temporaryLocation,
-                      fileSystem,
-                      consistency,
-                      brokers,
-                      offset,
-                      consGroup,
-                      fs
-                    )
-                  })
-                SharedUtils.constructIOResponse(input, output, result)
-              case PureKafkaStreamsConsumer(brokers, streamAppId, offset) =>
-                // Continuous job - to be triggered once
-                val result = sinkWithPureKafkaStreamsConsumer(
-                  input.topic,
-                  output,
-                  temporaryLocation,
-                  fileSystem,
-                  consistency,
-                  brokers,
-                  offset,
-                  streamAppId,
-                  fs
-                )
-                SharedUtils.constructIOResponse(input, output, result)
-              case SparkKafkaPluginConsumer(brokers, offset) =>
-                // Batch/One-shot job - to be triggered everytime
-                val result = Either.catchNonFatal {
-                  sinkWithSparkKafkaConnector(
-                    sparkSession,
-                    input,
-                    output,
-                    temporaryLocation,
-                    fileSystem,
-                    consistency,
-                    brokers,
-                    offset
-                  )
-                }
-                SharedUtils.constructIOResponse(input, output, result)
-            }
-          case Left(thr) => Left(thr)
-        }
-      case None => Left(KafkaConsumerMissingModeError)
+  ): F[DataHighwaySuccessResponse] = {
+    // Only file outputs are staged on HDFS.
+    val fileSystem = output match {
+      case _: File => storage.getOrElse(Local)
+      case _       => Local
     }
-  }
-
-  /**
-    * Sinks topic content in output entity using a [[PureKafkaConsumer]]
-    *
-    * @param inputTopic The input kafka topic
-    * @param output The output File entity
-    * @param tempoLocation The temporary output location
-    * @param storage The output file system storage
-    * @param consistency The output save mode
-    * @param brokerUrls The kafka brokers urls
-    * @param offset The kafka consumer offset
-    * @param consumerGroup The consumer group name
-    * @param fs The output file system entity
-    * @return Unit, otherwise a Throwable
-    */
-  private[engine] def sinkWithPureKafkaConsumer(
-    inputTopic: String,
-    output: Output,
-    tempoLocation: TemporaryLocation,
-    storage: Storage,
-    consistency: Option[Consistency],
-    brokerUrls: String,
-    offset: Offset,
-    consumerGroup: String,
-    fs: FileSystem
-  ): Either[Throwable, Unit] = {
-    KafkaTopicConsumer
-      .consume(inputTopic, brokerUrls, offset, consumerGroup)
-      .map(consumed => {
-        val record = consumed.poll(Duration.ofSeconds(1)).asScala
-        for (data <- record.iterator) {
-          logger.info(s"Topic: ${data.topic()}, Key: ${data.key()}, Value: ${data.value()}, Offset: ${data
-            .offset()}, Partition: ${data.partition()}")
-          val uuid: String = s"${UUID.randomUUID()}-${System.currentTimeMillis()}"
-          storage match {
-            case Local =>
-              FilesUtils.createFile(tempoLocation.path, s"simple-consumer-$uuid.${JSON.extension}", data.value())
-            case HDFS =>
-              HdfsUtils.save(fs, s"${tempoLocation.path}/simple-consumer-$uuid.${JSON.extension}", data.value())
+    input.kafkaMode match {
+      case None                           => F.raiseError(KafkaConsumerMissingModeError)
+      case Some(mode: KafkaConsumer) =>
+        kafkaAdmin.requireTopic(input.topic, mode.brokers) >>
+          workspace.temporary("kafka-extractor", storage).flatMap { temporary =>
+            Routes.respond(input, output)(consume(input.topic, mode, output, temporary, fileSystem, consistency))
           }
-          logger.info(
-            s"Successfully sinking '${JSON.extension}' data provided by the input topic '$inputTopic' in the output folder pattern " +
-              s"'${tempoLocation.path}/simple-consumer-*****${JSON.extension}'"
-          )
-        }
-        consumed.close()
-      })
-    dispatchDataToOutput(tempoLocation, output, storage, consistency)
-  }
-
-  /**
-    * Sinks topic content in output entity using a [[PureKafkaStreamsConsumer]]
-    *
-    * @param inputTopic The input kafka topic
-    * @param output The output File entity
-    * @param tempoLocation The temporary folder for intermediate processing
-    * @param storage The output file system storage
-    * @param consistency The output save mode
-    * @param brokerUrls The kafka brokers urls
-    * @param offset The kafka consumer offset
-    * @param streamAppId The identifier of the streaming application
-    * @param fs The output file system entity
-    * @return Unit, otherwise a Throwable
-    */
-  private[engine] def sinkWithPureKafkaStreamsConsumer(
-    inputTopic: String,
-    output: Output,
-    tempoLocation: TemporaryLocation,
-    storage: Storage,
-    consistency: Option[Consistency],
-    brokerUrls: String,
-    offset: Offset,
-    streamAppId: String,
-    fs: FileSystem
-  ): Either[Throwable, Unit] = {
-    Either.catchNonFatal {
-      val kafkaStreamEntity = KafkaTopicConsumer.consumeWithStream(streamAppId, inputTopic, offset, brokerUrls)
-      kafkaStreamEntity.dataKStream.mapValues(data => {
-        val uuid: String = s"${UUID.randomUUID()}-${System.currentTimeMillis()}"
-        storage match {
-          case Local => FilesUtils.createFile(tempoLocation.path, s"kafka-streams-$uuid.${JSON.extension}", data)
-          case HDFS  => HdfsUtils.save(fs, s"${tempoLocation.path}/kafka-streams-$uuid.${JSON.extension}", data)
-        }
-        logger.info(
-          s"Successfully sinking '${JSON.extension}' data provided by the input topic '$inputTopic' in the output folder pattern " +
-            s"'${tempoLocation.path}/kafka-streams-*****${JSON.extension}'"
-        )
-        dispatchDataToOutput(tempoLocation, output, storage, consistency)
-      })
-      val streams = new KafkaStreams(kafkaStreamEntity.builder.build(), kafkaStreamEntity.props)
-      streams.start()
+      case Some(_) => F.raiseError(KafkaConsumerSupportModeError)
     }
   }
 
-  /**
-    * Sinks topic content in output entity using a [[SparkKafkaPluginConsumer]]
-    *
-    * @param session The Spark session
-    * @param kafka The input Kafka entity
-    * @param output The output File entity
-    * @param tempoLocation The temporary folder for intermediate processing
-    * @param storage The output file system storage
-    * @param consistency The output save mode
-    * @param brokerUrls The kafka brokers urls
-    * @param offset The kafka consumer offset
-    * @return Unit, otherwise a Throwable
-    */
-  def sinkWithSparkKafkaConnector(
-    session: SparkSession,
-    kafka: Kafka,
+  private def consume(
+    topic: String,
+    mode: KafkaConsumer,
     output: Output,
-    tempoLocation: TemporaryLocation,
+    temporary: TemporaryLocation,
     storage: Storage,
-    consistency: Option[Consistency],
-    brokerUrls: String,
-    offset: Offset
-  ): Either[Throwable, Unit] = {
-    val computedOffset = offset match {
-      case Latest =>
-        logger.warn(s"Starting offset can't be '$offset' for batch queries on Kafka. So, we'll set it at 'Earliest'.")
-        Earliest
-      case Earliest => offset
+    consistency: Option[Consistency]
+  ): F[Unit] =
+    mode match {
+      case PureKafkaConsumer(brokers, group, offset) =>
+        val run = kafka.poll(brokers, topic, group, offset).flatMap(_.traverse_(stage(temporary, storage, "simple-consumer", _))) >>
+          dispatch(temporary, output, storage, consistency)
+        val everyFiveSeconds =
+          (run.handleErrorWith(error => Logger[F].error(error)(s"kafka-consumer-$topic: run failed, retrying in 5 seconds")) >>
+            F.sleep(5.seconds)).foreverM[Unit]
+        jobs.start(s"kafka-consumer-$topic", Resource.unit[F])(_ => everyFiveSeconds)
+      case PureKafkaStreamsConsumer(brokers, streamAppId, offset) =>
+        val onValue = (value: String) =>
+          (stage(temporary, storage, "kafka-streams", value) >> dispatch(temporary, output, storage, consistency))
+            .handleErrorWith(error => Logger[F].error(error)(s"kafka-streams-$streamAppId: record not handled"))
+        jobs.start(s"kafka-streams-consumer-$streamAppId", kafka.consume(streamAppId, brokers, topic, offset)(onValue))(_ => F.never)
+      case SparkKafkaPluginConsumer(brokers, offset) =>
+        frames.readTopic(brokers, topic, offset).flatMap(_.traverse_ { line =>
+          // `{"value":"<escaped record>"}` back to the record itself.
+          stage(temporary, storage, "spark-kafka-plugin", line.substring(10, line.length - 2).replace("\\", ""))
+        }) >> dispatch(temporary, output, storage, consistency)
     }
-    val frame = session.read
-      .format("kafka")
-      .option("kafka.bootstrap.servers", brokerUrls)
-      .option("startingOffsets", computedOffset.value)
-      .option("subscribe", kafka.topic)
-      .load()
-      .selectExpr("CAST(value AS STRING) AS value")
-    for {
-      lines <- DataFrameUtils.convertDataFrameToJsonLines(frame)
-      result <- lines.traverse(line => {
-        val adjustedLine = line.substring(10, line.length - 2).replace("\\", "")
-        val jsonFileName = s"spark-kafka-plugin-${UUID.randomUUID()}-${System.currentTimeMillis()}.${JSON.extension}"
-        storage match {
-          case Local => FilesUtils.createFile(tempoLocation.path, jsonFileName, adjustedLine)
-          case HDFS  => HdfsUtils.save(fs, s"${tempoLocation.path}/$jsonFileName", adjustedLine)
-        }
-      })
-      _ <- dispatchDataToOutput(tempoLocation, output, storage, consistency)
-    } yield ()
-  }
 
-  /**
-    * Dispatches intermediate data to the provided output
-    *
-    * @param tempoLocation The temporary location for intermediate processing
-    * @param output The provided output entity
-    * @param storage The file system storage
-    * @param consistency The Spark save mode
-    * @return Unit, otherwise a Throwable
-    */
-  private def dispatchDataToOutput(
-    tempoLocation: TemporaryLocation,
+  /** Writes one record as a JSON file in the temporary folder. */
+  private def stage(temporary: TemporaryLocation, storage: Storage, prefix: String, record: String): F[Unit] =
+    (F.delay(java.util.UUID.randomUUID()), F.realTime).flatMapN { (uuid, now) =>
+      val fileName = s"$prefix-$uuid-${now.toMillis}.${JSON.extension}"
+      val written = storage match {
+        case Local => local.createFile(temporary.path, fileName, record)
+        case HDFS  => hdfs.save(s"${temporary.path}/$fileName", record)
+      }
+      written >> Logger[F].info(
+        s"Successfully sinking '${JSON.extension}' data in the output folder pattern '${temporary.path}/$prefix-*****${JSON.extension}'"
+      )
+    }
+
+  /** Sends the staged files to the output. */
+  private def dispatch(
+    temporary: TemporaryLocation,
     output: Output,
     storage: Storage,
     consistency: Option[Consistency]
-  ): Either[Throwable, Unit] = {
-    Either.catchNonFatal {
-      val written: Either[Throwable, Any] = consistency match {
-        case Some(consist) =>
-          output match {
-            case file @ File(_, _) => convertUsingBasicSink(tempoLocation, file, storage, consist.toSaveMode)
-            case cassandra @ Cassandra(_, _) =>
-              DBConnectorSink
-                .insertRows(File(JSON, tempoLocation.path), cassandra, tempoLocation.basePath, consist.toSaveMode)
-            case postgres @ Postgres(_, _) =>
-              DBConnectorSink
-                .insertRows(File(JSON, tempoLocation.path), postgres, tempoLocation.basePath, consist.toSaveMode)
-            case _ => Left(MustNotHaveSaveModeError)
-          }
-        case None =>
-          output match {
-            case elasticsearch @ Elasticsearch(_, _, _) =>
-              ElasticSink.insertDocuments(File(JSON, tempoLocation.path), elasticsearch, tempoLocation.basePath, storage)
-            case _ => Left(MustHaveSaveModeError)
-          }
-      }
-      written
-    }.flatten.map(_ => ())
-  }
-
-  /**
-    * Converts the temporary json data to the output dataset
-    *
-    * @param tempoLocation The temporary location for intermediate processing
-    * @param output The output File entity
-    * @param storage The output file system storage
-    * @param saveMode The output save mode
-    * @return DataHighwaySuccessResponse, otherwise a DataHighwayErrorResponse
-    */
-  def convertUsingBasicSink(
-    tempoLocation: TemporaryLocation,
-    output: File,
-    storage: Storage,
-    saveMode: SaveMode
-  ): Either[DataHighwayErrorResponse, DataHighwaySuccessResponse] = {
-    val tempInputPath = storage match {
-      case Local => new java.io.File(tempoLocation.path).getParent
-      case HDFS  => HdfsUtils.getPathWithoutUriPrefix(new java.io.File(tempoLocation.path).getParent)
+  ): F[Unit] =
+    (consistency, output) match {
+      case (Some(consist), file: File) => convert(temporary, file, storage, consist.toSaveMode).void
+      case (Some(consist), database @ (_: Cassandra | _: Postgres)) =>
+        dbConnectorSink.insertRows(File(JSON, temporary.path), database, temporary.basePath, consist.toSaveMode).void
+      case (Some(_), _)                       => F.raiseError(MustNotHaveSaveModeError)
+      case (None, elasticsearch: Elasticsearch) =>
+        elasticSink.insertDocuments(File(JSON, temporary.path), elasticsearch, temporary.basePath, storage)
+      case (None, _) => F.raiseError(MustHaveSaveModeError)
     }
-    FileConverter
-      .handleChannel(File(JSON, tempInputPath), output, Some(storage), Some(Consistency.toConsistency(saveMode)))
+
+  private def convert(temporary: TemporaryLocation, output: File, storage: Storage, saveMode: SaveMode): F[DataHighwaySuccessResponse] = {
+    val parent = new java.io.File(temporary.path).getParent
+    val stagedFolder = storage match {
+      case Local => parent
+      case HDFS  => HdfsFiles.withoutUriPrefix(parent)
+    }
+    fileConverter.handleChannel(File(JSON, stagedFolder), output, Some(storage), Some(Consistency.toConsistency(saveMode)))
   }
 }
