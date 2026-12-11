@@ -15,8 +15,6 @@ trait SparkUtils extends CassandraUtils {
       .master(sparkConf.masterUrl)
       .getOrCreate()
     ss.sparkContext.setLogLevel(sparkConf.logLevel.value)
-    ss.conf.set("spark.cassandra.connection.host", cassandraConf.host)
-    ss.conf.set("spark.cassandra.connection.port", cassandraConf.port)
     ss.sparkContext.hadoopConfiguration
       .set("mapreduce.fileoutputcommitter.marksuccessfuljobs", sparkConf.generateSuccessFile.toString)
     ss

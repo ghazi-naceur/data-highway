@@ -1,0 +1,2 @@
+# Spark 4 runs on Java 17 or 21. `sdk env install` then `sdk env` in this folder.
+java=21.0.13.1+2-tem

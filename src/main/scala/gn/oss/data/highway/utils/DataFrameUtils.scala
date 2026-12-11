@@ -81,18 +81,14 @@ object DataFrameUtils extends SparkUtils with PostgresUtils {
 
   private def loadFromCassandra(keyspace: String, table: String): Either[Throwable, DataFrame] = {
     Either.catchNonFatal {
-      sparkSession.read
-        .format("org.apache.spark.sql.cassandra")
-        .option("keyspace", keyspace)
-        .option("table", table)
-        .load()
+      CassandraStore.load(sparkSession, cassandraConf, keyspace, table)
     }
   }
 
   private def loadXlsx(in: String): Either[Throwable, DataFrame] = {
     Either.catchNonFatal {
       sparkSession.read
-        .format("com.crealytics.spark.excel")
+        .format("dev.mauch.spark.excel") // spark-excel moved from com.crealytics to dev.mauch
         .option("header", "true")
         .option("treatEmptyValuesAsNulls", "true")
         .option("inferSchema", "true")
@@ -147,7 +143,7 @@ object DataFrameUtils extends SparkUtils with PostgresUtils {
   private def loadXml(in: String, rootTag: String, rowTag: String): Either[Throwable, DataFrame] = {
     Either.catchNonFatal {
       sparkSession.read
-        .format("com.databricks.spark.xml")
+        .format("xml") // built into Spark since 4.0 (replaces spark-xml)
         .option("rootTag", rootTag)
         .option("rowTag", rowTag)
         .load(in)
@@ -179,19 +175,14 @@ object DataFrameUtils extends SparkUtils with PostgresUtils {
     table: String
   ): Either[Throwable, Unit] = {
     Either.catchNonFatal {
-      df.write
-        .format("org.apache.spark.sql.cassandra")
-        .option("keyspace", keyspace)
-        .option("table", table)
-        .mode(saveMode)
-        .save()
+      CassandraStore.save(df, cassandraConf, keyspace, table, saveMode)
     }
   }
 
   private def saveXlsx(df: DataFrame, out: String, saveMode: SaveMode): Either[Throwable, Unit] = {
     Either.catchNonFatal {
       df.write
-        .format("com.crealytics.spark.excel")
+        .format("dev.mauch.spark.excel") // spark-excel moved from com.crealytics to dev.mauch
         .option("dataAddress", "'My Sheet'!A1:Z1000000")
         .option("header", "true")
         .option("dateFormat", "yy-mmm-d")
@@ -278,7 +269,7 @@ object DataFrameUtils extends SparkUtils with PostgresUtils {
       df.coalesce(1)
         .write
         .mode(saveMode)
-        .format("com.databricks.spark.xml")
+        .format("xml") // built into Spark since 4.0 (replaces spark-xml)
         .option("rootTag", rootTag)
         .option("rowTag", rowTag)
         .save(out)

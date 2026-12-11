@@ -19,9 +19,10 @@ In short, **Data Highway** supports the following data flow :
 
 - Docker 20.10.2
 - Docker compose 1.25.0
-- JDK 1.8
-- Scala 2.12.12
-- Spark 2.4.6
+- JDK 21 (17 also works). Spark on Java 17+ needs the JDK internals opened: `sbt test`/`sbt run` add the
+  `--add-opens` flags themselves (see `sparkJavaOptions` in `build.sbt`); pass the same flags to `java` when running the jar
+- Scala 2.13
+- Spark 4.0.5
 - Elasticsearch 7.10.2
 - Cassandra 4.0.0
 - Kafka 2.8.0

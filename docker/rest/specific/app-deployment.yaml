@@ -1,0 +1,207 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: data-highway-deployment
+  labels:
+    app: data-highway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: data-highway
+  template:
+    metadata:
+      labels:
+        app: data-highway
+    spec:
+      containers:
+        - command:
+            - java
+            - -cp
+            - /app/jar/data-highway-0.6-rc.jar
+            - gn.oss.data.highway.IOMain
+            - -Dlogback.configurationFile=/app/config/logback.xml
+            - -Dconfig.file=/app/config/application.conf
+          image: data-highway-app:v0.6-rc
+          name: bungee-gum
+          ports:
+            - containerPort: 5555
+          resources: {}
+          volumeMounts:
+            - mountPath: /app/data/parquet/input
+              name: parquet-input-volume
+            - mountPath: /app/data/parquet/output
+              name: parquet-output-volume
+            - mountPath: /app/data/parquet/processed
+              name: parquet-processed-volume
+            - mountPath: /app/data/orc/input
+              name: orc-input-volume
+            - mountPath: /app/data/orc/output
+              name: orc-output-volume
+            - mountPath: /app/data/orc/processed
+              name: orc-processed-volume
+            - mountPath: /app/data/json/input
+              name: json-input-volume
+            - mountPath: /app/data/json/output
+              name: json-output-volume
+            - mountPath: /app/data/json/processed
+              name: json-processed-volume
+            - mountPath: /app/data/avro/input
+              name: avro-input-volume
+            - mountPath: /app/data/avro/output
+              name: avro-output-volume
+            - mountPath: /app/data/avro/processed
+              name: avro-processed-volume
+            - mountPath: /app/data/csv/input
+              name: csv-input-volume
+            - mountPath: /app/data/csv/output
+              name: csv-output-volume
+            - mountPath: /app/data/csv/processed
+              name: csv-processed-volume
+            - mountPath: /app/data/xlsx/input
+              name: xlsx-input-volume
+            - mountPath: /app/data/xlsx/output
+              name: xlsx-output-volume
+            - mountPath: /app/data/xlsx/processed
+              name: xlsx-processed-volume
+            - mountPath: /app/data/xml/input
+              name: xml-input-volume
+            - mountPath: /app/data/xml/output
+              name: xml-output-volume
+            - mountPath: /app/data/xml/processed
+              name: xml-processed-volume
+            - mountPath: /app/data/elasticsearch/input
+              name: elasticsearch-input-volume
+            - mountPath: /app/data/elasticsearch/output
+              name: elasticsearch-output-volume
+            - mountPath: /app/data/elasticsearch/processed
+              name: elasticsearch-processed-volume
+            - mountPath: /app/data/kafka/input
+              name: kafka-input-volume
+            - mountPath: /app/data/kafka/output
+              name: kafka-output-volume
+            - mountPath: /app/data/kafka/processed
+              name: kafka-processed-volume
+            - mountPath: /app/config/logback.xml
+              name: logback-conf-volume
+            - mountPath: /app/config/application.conf
+              name: application-conf-volume
+      restartPolicy: Always
+      volumes:
+        - name: parquet-input-volume
+          hostPath:
+            path: /home/ghazi/workspace/data-highway/src/test/resources/data/parquet/input
+#            type: Directory
+        - name: parquet-output-volume
+          hostPath:
+            path: /home/ghazi/workspace/data-highway/src/test/resources/data/parquet/output
+#            type: Directory
+        - name: parquet-processed-volume
+          hostPath:
+            path: /home/ghazi/workspace/data-highway/src/test/resources/data/parquet/processed
+#            type: Directory
+        - name: orc-input-volume
+          hostPath:
+            path: /home/ghazi/workspace/data-highway/src/test/resources/data/orc/input
+#            type: Directory
+        - name: orc-output-volume
+          hostPath:
+            path: /home/ghazi/workspace/data-highway/src/test/resources/data/orc/output
+#            type: Directory
+        - name: orc-processed-volume
+          hostPath:
+            path: /home/ghazi/workspace/data-highway/src/test/resources/data/orc/processed
+#            type: Directory
+        - name: json-input-volume
+          hostPath:
+            path: /home/ghazi/workspace/data-highway/src/test/resources/data/json/input
+#            type: Directory
+        - name: json-output-volume
+          hostPath:
+            path: /home/ghazi/workspace/data-highway/src/test/resources/data/json/output
+#            type: Directory
+        - name: json-processed-volume
+          hostPath:
+            path: /home/ghazi/workspace/data-highway/src/test/resources/data/json/processed
+#            type: Directory
+        - name: avro-input-volume
+          hostPath:
+            path: /home/ghazi/workspace/data-highway/src/test/resources/data/avro/input
+#            type: Directory
+        - name: avro-output-volume
+          hostPath:
+            path: /home/ghazi/workspace/data-highway/src/test/resources/data/avro/output
+#            type: Directory
+        - name: avro-processed-volume
+          hostPath:
+            path: /home/ghazi/workspace/data-highway/src/test/resources/data/avro/processed
+#            type: Directory
+        - name: csv-input-volume
+          hostPath:
+            path: /home/ghazi/workspace/data-highway/src/test/resources/data/csv/input
+#            type: Directory
+        - name: csv-output-volume
+          hostPath:
+            path: /home/ghazi/workspace/data-highway/src/test/resources/data/csv/output
+#            type: Directory
+        - name: csv-processed-volume
+          hostPath:
+            path: /home/ghazi/workspace/data-highway/src/test/resources/data/csv/processed
+#            type: Directory
+        - name: xlsx-input-volume
+          hostPath:
+            path: /home/ghazi/workspace/data-highway/src/test/resources/data/xlsx/input
+#            type: Directory
+        - name: xlsx-output-volume
+          hostPath:
+            path: /home/ghazi/workspace/data-highway/src/test/resources/data/xlsx/output
+#            type: Directory
+        - name: xlsx-processed-volume
+          hostPath:
+            path: /home/ghazi/workspace/data-highway/src/test/resources/data/xlsx/processed
+#            type: Directory
+        - name: xml-input-volume
+          hostPath:
+            path: /home/ghazi/workspace/data-highway/src/test/resources/data/xml/input
+#            type: Directory
+        - name: xml-output-volume
+          hostPath:
+            path: /home/ghazi/workspace/data-highway/src/test/resources/data/xml/output
+#            type: Directory
+        - name: xml-processed-volume
+          hostPath:
+            path: /home/ghazi/workspace/data-highway/src/test/resources/data/xml/processed
+#            type: Directory
+        - name: elasticsearch-input-volume
+          hostPath:
+            path: /home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/input
+#            type: Directory
+        - name: elasticsearch-output-volume
+          hostPath:
+            path: /home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/output
+#            type: Directory
+        - name: elasticsearch-processed-volume
+          hostPath:
+            path: /home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/processed
+#            type: Directory
+        - name: kafka-input-volume
+          hostPath:
+            path: /home/ghazi/workspace/data-highway/src/test/resources/data/kafka/input
+#            type: Directory
+        - name: kafka-output-volume
+          hostPath:
+            path: /home/ghazi/workspace/data-highway/src/test/resources/data/kafka/output
+#            type: Directory
+        - name: kafka-processed-volume
+          hostPath:
+            path: /home/ghazi/workspace/data-highway/src/test/resources/data/kafka/processed
+#            type: Directory
+        - name: logback-conf-volume
+          hostPath:
+            path: /home/ghazi/workspace/data-highway/src/main/resources/logback.xml
+#            type: FileOrCreate
+        - name: application-conf-volume
+          hostPath:
+            path: /home/ghazi/workspace/data-highway/src/main/resources/application.conf
+#            type: FileOrCreate
+status: {}

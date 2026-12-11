@@ -77,7 +77,7 @@ object ElasticExtractor extends ElasticUtils with HdfsUtils with LazyLogging {
         logger.info(s"status: '$status', body: '$body', headers: '$headers', result: '$result'")
         Right(
           result.hits.hits.toList
-            .map(hits => hits.sourceAsMap.mapValues(_.toString))
+            .map(hits => hits.sourceAsMap.view.mapValues(_.toString).toMap)
             .asJson
         )
       case RequestFailure(status, body, headers, error) =>
@@ -162,7 +162,10 @@ object ElasticExtractor extends ElasticUtils with HdfsUtils with LazyLogging {
   }
 
   /**
-    * Searches for documents using Elasticsearch CommonTermsQuery
+    * Searches for documents using Elasticsearch CommonTermsQuery.
+    *
+    * Elasticsearch deprecated `common` terms queries in 7.3 and elastic4s 7.17 no longer has them. Elasticsearch's
+    * documented replacement is a `match` query, which now skips frequent terms by itself, so that is what is sent.
     *
     * @param esIndex The Elasticsearch index
     * @param field The filter field
@@ -171,7 +174,7 @@ object ElasticExtractor extends ElasticUtils with HdfsUtils with LazyLogging {
   private def searchWithCommonTermsQuery(esIndex: String, field: Field): List[SearchHit] = {
     import com.sksamuel.elastic4s.ElasticDsl._
     val result = esClient.execute {
-      search(esIndex).query(commonTermsQuery(field.name, field.value)) scroll "1m"
+      search(esIndex).query(matchQuery(field.name, field.value)) scroll "1m"
     }.await.result
     collectSearchHits(result)
   }
@@ -597,13 +600,13 @@ object ElasticExtractor extends ElasticUtils with HdfsUtils with LazyLogging {
         HdfsUtils.save(
           fs,
           s"$out/${searchHit.index}/$jsonFileName",
-          searchHit.sourceAsMap.mapValues(_.toString).asJson.noSpaces
+          searchHit.sourceAsMap.view.mapValues(_.toString).toMap.asJson.noSpaces
         )
       case Local =>
         FilesUtils.createFile(
           s"$out/${searchHit.index}",
           jsonFileName,
-          searchHit.sourceAsMap.mapValues(_.toString).asJson.noSpaces
+          searchHit.sourceAsMap.view.mapValues(_.toString).toMap.asJson.noSpaces
         )
     }
   }
