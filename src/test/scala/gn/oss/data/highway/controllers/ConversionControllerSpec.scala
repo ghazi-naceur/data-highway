@@ -1,9 +1,10 @@
 package gn.oss.data.highway.controllers
 
 import cats.effect.IO
+import cats.effect.unsafe.implicits.global
 import io.circe.Json
 import io.circe.parser.parse
-import org.http4s.{Method, Request, Status}
+import org.http4s.{Method, Request, Status, Uri}
 import org.http4s.implicits._
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -12,7 +13,7 @@ import org.scalatest.matchers.should.Matchers
 class ConversionControllerSpec extends AnyFlatSpec with Matchers {
 
   private def post(path: String, body: String): (Status, Json) = {
-    val request = Request[IO](Method.POST, uri"http://localhost".withPath(path)).withEntity(body)
+    val request = Request[IO](Method.POST, uri"http://localhost".withPath(Uri.Path.unsafeFromString(path))).withEntity(body)
     val response = ConversionController.httpRequests.run(request).unsafeRunSync()
     (response.status, parse(response.as[String].unsafeRunSync()).toOption.get)
   }

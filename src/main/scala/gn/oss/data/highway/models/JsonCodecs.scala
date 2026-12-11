@@ -99,12 +99,15 @@ object JsonCodecs {
       case _                                  => Right(scala.None)
     }
 
-  /** circe reports a type mismatch as just the type name ("Int"): say what was expected. */
+  private val WrongType = """Got value '(.*)' with wrong type, expecting (.*)""".r
+
+  /** Words circe's type-mismatch messages the way the rest of the API does: "expected ..., got ...". */
   private def readable(failure: DecodingFailure): DecodingFailure =
     failure.message match {
-      case "C[A]"                         => failure.copy(message = "expected a list") // circe's collection decoders
+      case WrongType(got, "array")          => failure.copy(message = s"expected a list, got $got")
+      case WrongType(got, expected)         => failure.copy(message = s"expected $expected, got $got")
       case message if message.contains(" ") => failure
-      case message                        => failure.copy(message = s"expected a value of type $message")
+      case message                          => failure.copy(message = s"expected a value of type $message")
     }
 
   /** The location of a failure in the request, as `input.file.format.csv.separator` or `fields[1].value`. */

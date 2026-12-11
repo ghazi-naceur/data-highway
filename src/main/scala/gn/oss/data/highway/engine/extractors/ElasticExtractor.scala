@@ -54,6 +54,7 @@ import gn.oss.data.highway.models.{
   RangeField,
   RangeQuery,
   RegexQuery,
+  SearchQuery,
   Should,
   SimpleStringQuery,
   Storage,
@@ -441,6 +442,36 @@ object ElasticExtractor extends ElasticUtils with HdfsUtils with LazyLogging {
   }
 
   /**
+    * Runs a search query on an index and returns every matching document (scrolling through all pages).
+    * A failing search throws, as before: callers don't check this result yet (P1-1), so an error must not be
+    * turned into a value here.
+    *
+    * @param index The Elasticsearch index
+    * @param query The search query
+    * @return The matching documents
+    */
+  private[highway] def searchHits(index: String, query: SearchQuery): Either[Throwable, List[SearchHit]] =
+    query match {
+      case MultiMatchQuery(values)                 => searchWithMultiMatchQuery(index, values)
+      case MatchAllQuery                           => Right(searchWithMatchAllQuery(index))
+      case MatchQuery(field)                       => Right(searchWithMatchQuery(index, field))
+      case TermQuery(field)                        => Right(searchWithTermQuery(index, field))
+      case TermsQuery(fieldValues)                 => Right(searchWithTermsQuery(index, fieldValues))
+      case CommonTermsQuery(field)                 => Right(searchWithCommonTermsQuery(index, field))
+      case QueryStringQuery(strQuery)              => Right(searchWithQueryStringQuery(index, strQuery))
+      case SimpleStringQuery(strQuery)             => Right(searchWithSimpleStringQuery(index, strQuery))
+      case PrefixQuery(prefix)                     => Right(searchWithPrefixQuery(index, prefix))
+      case MoreLikeThisQuery(likeFields)           => Right(searchWithMoreLikeThisQuery(index, likeFields))
+      case RangeQuery(rangeField)                  => Right(searchWithRangeQuery(index, rangeField))
+      case ExistsQuery(fieldName)                  => Right(searchWithExistsQuery(index, fieldName))
+      case WildcardQuery(field)                    => Right(searchWithWildcardQuery(index, field))
+      case RegexQuery(field)                       => Right(searchWithRegexQuery(index, field))
+      case FuzzyQuery(field)                       => Right(searchWithFuzzyQuery(index, field))
+      case IdsQuery(ids)                           => Right(searchWithIdsQuery(index, ids))
+      case BoolMatchPhraseQuery(boolFilter, fields) => Right(searchWithBoolMatchPhraseQuery(index, boolFilter, fields))
+    }
+
+  /**
     * Persists Elasticsearch Documents into files
     *
     * @param input The input Elasticsearch entity
@@ -457,75 +488,8 @@ object ElasticExtractor extends ElasticUtils with HdfsUtils with LazyLogging {
       case Some(filesystem) =>
         input.searchQuery match {
           case Some(query) =>
-            query match {
-              case MatchAllQuery =>
-                searchWithMatchAllQuery(input.index)
-                  .traverse(searchHit => saveSearchHit(searchHit, temporaryPath, filesystem))
-
-              case MatchQuery(field) =>
-                searchWithMatchQuery(input.index, field)
-                  .traverse(searchHit => saveSearchHit(searchHit, temporaryPath, filesystem))
-
-              case MultiMatchQuery(values) =>
-                searchWithMultiMatchQuery(input.index, values)
-                  .flatMap(hits => hits.traverse(searchHit => saveSearchHit(searchHit, temporaryPath, filesystem)))
-
-              case TermQuery(field) =>
-                searchWithTermQuery(input.index, field)
-                  .traverse(searchHit => saveSearchHit(searchHit, temporaryPath, filesystem))
-
-              case TermsQuery(fieldValues) =>
-                searchWithTermsQuery(input.index, fieldValues)
-                  .traverse(searchHit => saveSearchHit(searchHit, temporaryPath, filesystem))
-
-              case CommonTermsQuery(field) =>
-                searchWithCommonTermsQuery(input.index, field)
-                  .traverse(searchHit => saveSearchHit(searchHit, temporaryPath, filesystem))
-
-              case QueryStringQuery(query) =>
-                searchWithQueryStringQuery(input.index, query)
-                  .traverse(searchHit => saveSearchHit(searchHit, temporaryPath, filesystem))
-
-              case SimpleStringQuery(query) =>
-                searchWithSimpleStringQuery(input.index, query)
-                  .traverse(searchHit => saveSearchHit(searchHit, temporaryPath, filesystem))
-
-              case PrefixQuery(query) =>
-                searchWithPrefixQuery(input.index, query)
-                  .traverse(searchHit => saveSearchHit(searchHit, temporaryPath, filesystem))
-
-              case MoreLikeThisQuery(likeFields) =>
-                searchWithMoreLikeThisQuery(input.index, likeFields)
-                  .traverse(searchHit => saveSearchHit(searchHit, temporaryPath, filesystem))
-
-              case RangeQuery(rangeField) =>
-                searchWithRangeQuery(input.index, rangeField)
-                  .traverse(searchHit => saveSearchHit(searchHit, temporaryPath, filesystem))
-
-              case ExistsQuery(fieldName) =>
-                searchWithExistsQuery(input.index, fieldName)
-                  .traverse(searchHit => saveSearchHit(searchHit, temporaryPath, filesystem))
-
-              case WildcardQuery(field) =>
-                searchWithWildcardQuery(input.index, field)
-                  .traverse(searchHit => saveSearchHit(searchHit, temporaryPath, filesystem))
-
-              case RegexQuery(field) =>
-                searchWithRegexQuery(input.index, field)
-                  .traverse(searchHit => saveSearchHit(searchHit, temporaryPath, filesystem))
-
-              case FuzzyQuery(field) =>
-                searchWithFuzzyQuery(input.index, field)
-                  .traverse(searchHit => saveSearchHit(searchHit, temporaryPath, filesystem))
-
-              case IdsQuery(ids) =>
-                searchWithIdsQuery(input.index, ids)
-                  .traverse(searchHit => saveSearchHit(searchHit, temporaryPath, filesystem))
-
-              case BoolMatchPhraseQuery(boolFilter, fields) =>
-                searchWithBoolMatchPhraseQuery(input.index, boolFilter, fields)
-                  .traverse(searchHit => saveSearchHit(searchHit, temporaryPath, filesystem))
-            }
+            searchHits(input.index, query)
+              .flatMap(hits => hits.traverse(searchHit => saveSearchHit(searchHit, temporaryPath, filesystem)))
           case None => Left(MustHaveSearchQueryError)
         }
       case None => Left(MustHaveFileSystemError)

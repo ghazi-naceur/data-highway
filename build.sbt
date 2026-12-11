@@ -36,18 +36,17 @@ assembly / assemblyMergeStrategy := {
 }
 
 val catsVersion = "2.13.0"
-val catsEffectVersion = "2.5.5" // cats-effect 3 / http4s 0.23 is a separate step (P2-1)
+val catsEffectVersion = "3.7.1"
 val scalatestVersion = "3.2.20"
 val pureconfigVersion = "0.17.12"
-val monixVersion = "3.4.1"
-val circeVersion = "0.13.0" // the circe line http4s 0.21 is built against
-val http4sVersion = "0.21.34"
+val circeVersion = "0.14.17"
+val http4sVersion = "0.23.39"
 val sparkVersion = "4.0.5"
 val sparkExcelVersion = "4.0.0_0.31.2"
 val sparkFastTestsVersion = "3.0.2"
 val cassandraDriverVersion = "4.19.4"
 val kafkaVersion = "3.9.1" // the kafka-clients version Spark 4.0.5 is built against
-val elastic4sVersion = "7.17.4"
+val elastic4sVersion = "8.11.5"
 val postgresVersion = "42.7.15"
 val hadoopVersion = "3.4.1" // the Hadoop version Spark 4.0.5 is built against
 val jacksonVersion = "2.18.6" // Spark 4.0.5's Jackson; other libraries must not pull a different one
@@ -81,12 +80,10 @@ libraryDependencies ++= Seq(
   "ch.qos.logback" % "logback-classic" % logbackVersion,
   "com.typesafe.scala-logging" %% "scala-logging" % scalaLoggingVersion,
   "org.http4s" %% "http4s-dsl" % http4sVersion,
-  "org.http4s" %% "http4s-blaze-server" % http4sVersion,
-  "org.http4s" %% "http4s-blaze-client" % http4sVersion,
+  "org.http4s" %% "http4s-ember-server" % http4sVersion,
   "org.http4s" %% "http4s-circe" % http4sVersion,
   "io.circe" %% "circe-generic" % circeVersion,
   "io.circe" %% "circe-parser" % circeVersion % Test,
-  "io.monix" %% "monix" % monixVersion,
   "com.sksamuel.elastic4s" %% "elastic4s-client-esjava" % elastic4sVersion,
   "org.postgresql" % "postgresql" % postgresVersion
 )

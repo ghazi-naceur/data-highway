@@ -41,7 +41,8 @@ object ConversionController extends LazyLogging {
           case Left(invalid) =>
             BadRequest(errorJson("Invalid request.", JsonCodecs.describe(invalid)))
           case Right(channel) =>
-            Dispatcher(channel) match {
+            // Spark work blocks: keep it off the compute pool, which also serves HTTP.
+            IO.blocking(Dispatcher(channel)).flatMap {
               case Right(success) => Ok(success.asJson)
               case Left(error)    => InternalServerError(error.asJson)
             }

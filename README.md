@@ -23,7 +23,7 @@ In short, **Data Highway** supports the following data flow :
   `--add-opens` flags themselves (see `sparkJavaOptions` in `build.sbt`); pass the same flags to `java` when running the jar
 - Scala 2.13
 - Spark 4.0.5
-- Elasticsearch 7.10.2
+- Elasticsearch 7.17 or 8.x (tested with 7.17.28 and 8.19.26)
 - Cassandra 4.0.0
 - Kafka 2.8.0
 - PostgreSQL 12.8

@@ -61,7 +61,7 @@ class JsonCodecsSpec extends AnyFlatSpec with Matchers {
     error[DataType]("""{"xml": {"root-tag": "persons"}}""") shouldBe "xml: missing field 'row-tag'"
     error[DataType]("""{"csv": {"seperator": ";"}}""") shouldBe
       "csv: unknown field 'seperator': expected infer-schema, header, separator"
-    error[DataType]("""{"csv": {"header": "yes"}}""") shouldBe "csv.header: expected a value of type Boolean"
+    error[DataType]("""{"csv": {"header": "yes"}}""") shouldBe """csv.header: expected 'true' or 'false', got "yes""""
     error[DataType]("""{"csv": {}, "json": {}}""") should startWith("expected a single file format, got several keys")
     error[Consistency](""""replace"""") shouldBe
       "unknown save mode 'replace': expected one of 'append', 'error-if-exists', 'ignore', 'overwrite'"
@@ -102,7 +102,7 @@ class JsonCodecsSpec extends AnyFlatSpec with Matchers {
     error[DataType]("""{"parquet": "gzip"}""") shouldBe "parquet: expected an object with the fields: compression"
     error[DataType]("""{"parquet": {"compression": "lzo"}}""") shouldBe
       "parquet.compression: unknown Parquet compression 'lzo': expected one of 'gzip', 'none', 'snappy'"
-    error[SearchQuery]("""{"ids": "1"}""") shouldBe "ids: expected a list"
+    error[SearchQuery]("""{"ids": "1"}""") shouldBe """ids: expected a list, got "1""""
     error[KafkaMode]("""{"pure-kafka-producer": {"broker": "b:9092"}}""") shouldBe
       "pure-kafka-producer: unknown field 'broker': expected brokers"
   }

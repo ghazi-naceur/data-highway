@@ -4,7 +4,7 @@ import java.time.Duration
 import java.util.UUID
 import org.apache.kafka.streams.KafkaStreams
 import org.apache.spark.sql.{SaveMode, SparkSession}
-import monix.execution.Scheduler.{global => scheduler}
+import java.util.concurrent.{Executors, ThreadFactory, TimeUnit}
 import cats.implicits._
 import com.typesafe.scalalogging.LazyLogging
 import gn.oss.data.highway.configs.HdfsUtils
@@ -50,6 +50,23 @@ import scala.language.postfixOps
 object KafkaExtractor extends HdfsUtils with LazyLogging {
 
   /**
+    * Runs `task` now, then 5 seconds after each run ends, on its own daemon thread, until the JVM stops.
+    * A failing run is logged and the next one still happens.
+    */
+  private def everyFiveSeconds(name: String)(task: => Any): Unit = {
+    val daemon: ThreadFactory = (runnable: Runnable) => {
+      val thread = new Thread(runnable, name)
+      thread.setDaemon(true)
+      thread
+    }
+    val run: Runnable = () =>
+      try task
+      catch { case scala.util.control.NonFatal(thr) => logger.error(s"$name: run failed, retrying in 5 seconds", thr) }
+    Executors.newSingleThreadScheduledExecutor(daemon).scheduleWithFixedDelay(run, 0, 5, TimeUnit.SECONDS)
+    ()
+  }
+
+  /**
     * Consumes data from a topic
     *
     * @param input The input Kafka entity
@@ -74,7 +91,7 @@ object KafkaExtractor extends HdfsUtils with LazyLogging {
               case PureKafkaConsumer(brokers, consGroup, offset) =>
                 // Continuous job - to be triggered once
                 val result =
-                  Either.catchNonFatal(scheduler.scheduleWithFixedDelay(0.seconds, 5.seconds) {
+                  Either.catchNonFatal(everyFiveSeconds(s"kafka-consumer-${input.topic}") {
                     sinkWithPureKafkaConsumer(
                       input.topic,
                       output,
