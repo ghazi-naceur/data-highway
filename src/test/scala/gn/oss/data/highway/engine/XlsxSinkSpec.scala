@@ -27,7 +27,7 @@ class XlsxSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach wit
     val filename =
       FilesUtils
         .listFiles(List(xlsxFolder + "output/mock-data-2"))
-        .right
+        .toOption
         .get
         .filterNot(_.getName.startsWith("."))
         .head
@@ -35,7 +35,7 @@ class XlsxSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach wit
     val actual =
       DataFrameUtils
         .loadDataFrame(XLSX, xlsxFolder + s"output/mock-data-2/$filename")
-        .right
+        .toOption
         .get
         .orderBy("id")
         .select("id", "first_name", "last_name", "email", "gender", "ip_address")
@@ -49,7 +49,7 @@ class XlsxSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach wit
     val filename =
       FilesUtils
         .listFiles(List(xlsxFolder + "output/mock-data-2"))
-        .right
+        .toOption
         .get
         .filterNot(_.getName.startsWith("."))
         .head
@@ -57,7 +57,7 @@ class XlsxSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach wit
     val actual =
       DataFrameUtils
         .loadDataFrame(XLSX, xlsxFolder + s"output/mock-data-2/$filename")
-        .right
+        .toOption
         .get
         .orderBy("id")
         .select("id", "first_name", "last_name", "email", "gender", "ip_address")
@@ -76,7 +76,7 @@ class XlsxSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach wit
     val filename =
       FilesUtils
         .listFiles(List(xlsxFolder + "output/mock-data-2"))
-        .right
+        .toOption
         .get
         .filterNot(_.getName.startsWith("."))
         .head
@@ -84,7 +84,7 @@ class XlsxSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach wit
     val actual =
       DataFrameUtils
         .loadDataFrame(XLSX, xlsxFolder + s"output/mock-data-2/$filename")
-        .right
+        .toOption
         .get
         .orderBy("id")
         .select("id", "first_name", "last_name", "email", "gender", "ip_address")
@@ -98,7 +98,7 @@ class XlsxSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach wit
     val filename =
       FilesUtils
         .listFiles(List(xlsxFolder + "output/mock-data-2"))
-        .right
+        .toOption
         .get
         .filterNot(_.getName.startsWith("."))
         .head
@@ -106,7 +106,7 @@ class XlsxSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach wit
     val actual =
       DataFrameUtils
         .loadDataFrame(XLSX, xlsxFolder + s"output/mock-data-2/$filename")
-        .right
+        .toOption
         .get
         .orderBy("id")
         .select("id", "first_name", "last_name", "email", "gender", "ip_address")
@@ -120,7 +120,7 @@ class XlsxSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach wit
     val filename =
       FilesUtils
         .listFiles(List(xlsxFolder + "output/mock-data-2"))
-        .right
+        .toOption
         .get
         .filterNot(_.getName.startsWith("."))
         .head
@@ -128,7 +128,7 @@ class XlsxSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach wit
     val actual =
       DataFrameUtils
         .loadDataFrame(XLSX, xlsxFolder + s"output/mock-data-2/$filename")
-        .right
+        .toOption
         .get
         .orderBy("id")
         .select("id", "first_name", "last_name", "email", "gender", "ip_address")
@@ -147,7 +147,7 @@ class XlsxSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach wit
     val filename =
       FilesUtils
         .listFiles(List(xlsxFolder + "output/mock-data-2"))
-        .right
+        .toOption
         .get
         .filterNot(_.getName.startsWith("."))
         .head
@@ -155,7 +155,7 @@ class XlsxSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach wit
     val actual =
       DataFrameUtils
         .loadDataFrame(XLSX, xlsxFolder + s"output/mock-data-2/$filename")
-        .right
+        .toOption
         .get
         .orderBy("id")
         .select("id", "first_name", "last_name", "email", "gender", "ip_address")

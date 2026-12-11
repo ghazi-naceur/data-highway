@@ -57,7 +57,7 @@ object KafkaTopicConsumer extends LazyLogging {
     bootstrapServers: String
   ): KafkaStreamEntity = {
     import org.apache.kafka.streams.scala.ImplicitConversions._
-    import org.apache.kafka.streams.scala.Serdes._
+    import org.apache.kafka.streams.scala.serialization.Serdes._
 
     val props = new Properties
     props.put(StreamsConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers)

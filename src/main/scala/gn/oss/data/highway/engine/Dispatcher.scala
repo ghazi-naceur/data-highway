@@ -1,7 +1,6 @@
 package gn.oss.data.highway.engine
 
 import com.typesafe.scalalogging.LazyLogging
-import gn.oss.data.highway.configs.ConfigLoader
 import gn.oss.data.highway.engine.converter.FileConverter
 import gn.oss.data.highway.engine.extractors.{DBConnectorExtractor, ElasticExtractor, KafkaExtractor}
 import gn.oss.data.highway.engine.ops.{ElasticAdminOps, KafkaAdminOps}
@@ -23,14 +22,21 @@ import gn.oss.data.highway.models.{
   Storage
 }
 import org.apache.log4j.BasicConfigurator
-import pureconfig.generic.auto._
+import com.typesafe.config.{ConfigFactory, ConfigRenderOptions}
+import gn.oss.data.highway.models.JsonCodecs
 
 object Dispatcher extends LazyLogging {
 
   def main(args: Array[String]): Unit = {
     BasicConfigurator.configure()
-    val route = ConfigLoader().loadConfigs[Route]("route")
-    apply(route)
+    // The `route` block uses the same format as the REST API's request body (README, "Request format").
+    val json = ConfigFactory.load().getValue("route").render(ConfigRenderOptions.concise())
+    io.circe.jawn.parse(json).flatMap(_.as[Route](using JsonCodecs.routeDecoder)) match {
+      case Right(route)                         => apply(route)
+      case Left(invalid: io.circe.DecodingFailure) =>
+        throw new IllegalArgumentException(s"Invalid route in the configuration: ${JsonCodecs.describe(invalid)}")
+      case Left(error) => throw new IllegalArgumentException(s"Invalid route in the configuration: ${error.getMessage}")
+    }
   }
 
   def apply(route: Channel): Either[DataHighwayErrorResponse, DataHighwaySuccessResponse] = {

@@ -83,7 +83,7 @@ object KafkaAdminOps extends LazyLogging {
     Either.catchNonFatal {
       val adminClient = AdminClient.create(props)
       val deleteTopicsResult = adminClient.deleteTopics(Collections.singleton(topic))
-      deleteTopicsResult.values().get(topic).get()
+      deleteTopicsResult.topicNameValues().get(topic).get()
       logger.info(s"The topic '$topic' was successfully deleted")
       DataHighwayKafkaResponse(topic, s"The topic '$topic' was successfully deleted.")
     }.leftMap(thr => {

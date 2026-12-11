@@ -307,12 +307,12 @@ object DataFrameUtils extends SparkUtils with PostgresUtils {
     */
   def convertDataFrameToJsonLines(dataframe: DataFrame): Either[Throwable, List[String]] = {
     Either.catchNonFatal {
-      import scala.collection.JavaConverters._
+      import scala.jdk.CollectionConverters._
       import DataFrameUtils.sparkSession.implicits._
       val fieldNames = dataframe.head().schema.fieldNames
       dataframe
         .map(row => {
-          val rowAsMap = row.getValuesMap(fieldNames)
+          val rowAsMap = row.getValuesMap(fieldNames.toIndexedSeq)
           DataFrameUtils.toJson(rowAsMap)
         })
         .collectAsList()

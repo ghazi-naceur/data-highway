@@ -21,7 +21,7 @@ In short, **Data Highway** supports the following data flow :
 - Docker compose 1.25.0
 - JDK 21 (17 also works). Spark on Java 17+ needs the JDK internals opened: `sbt test`/`sbt run` add the
   `--add-opens` flags themselves (see `sparkJavaOptions` in `build.sbt`); pass the same flags to `java` when running the jar
-- Scala 2.13
+- Scala 3.7.4 (Spark and Kafka, which have no Scala 3 build, are used through their Scala 2.13 jars; Spark 4.0 cannot run on Scala 3.8+)
 - Spark 4.0.5
 - Elasticsearch 7.17 or 8.x (tested with 7.17.28 and 8.19.26)
 - Cassandra 4.0.0
@@ -118,9 +118,7 @@ spark {
   app-name = your-app-name // The name you can give to your Spark app (you can change it as you want)
   master-url = "local[*]" // your spark app host (leave it as is)
   generate-success-file = false // Specify if we want to generate a SUCCESS file after processing data or not
-  log-level = {
-    type = warn // The spark log level (supported values: info, warn and error)
-  }
+  log-level = warn // The Spark log level: info, warn or error
 }
 
 elasticsearch {

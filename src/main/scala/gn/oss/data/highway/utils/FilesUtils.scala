@@ -21,7 +21,7 @@ object FilesUtils extends LazyLogging {
     * @return a Seq of files
     */
   def listFilesRecursively(path: File, extension: String): Seq[File] = {
-    val files = path.listFiles
+    val files = path.listFiles.toSeq
     val result = files
       .filter(_.isFile)
       .filter(file => filterByExtension(file.getPath, extension))
@@ -165,7 +165,7 @@ object FilesUtils extends LazyLogging {
   def getLines(jsonPath: String): Either[Throwable, Iterator[String]] = {
     Either.catchNonFatal {
       val jsonFile = Source.fromFile(jsonPath)
-      jsonFile.getLines
+      jsonFile.getLines()
     }
   }
 

@@ -55,7 +55,7 @@ class FilesUtilsSpec extends AnyFlatSpec with Matchers with BeforeAndAfter with 
     Files.createFile(new File(srcPath + "/d/file7.xlsx").toPath)
     Files.createFile(new File(srcPath + "/d/file9.xlsx").toPath)
     val result = FilesUtils.listFiles(List(srcPath + "/a", srcPath + "/c", srcPath + "/d"))
-    result.right.get should contain theSameElementsAs List(
+    result.toOption.get should contain theSameElementsAs List(
       new File(srcPath + "/a/file1.xlsx"),
       new File(srcPath + "/a/file2.xlsx"),
       new File(srcPath + "/c/file5.xlsx"),
@@ -67,7 +67,7 @@ class FilesUtilsSpec extends AnyFlatSpec with Matchers with BeforeAndAfter with 
 
   "FilesUtils.listFiles" should "throw an exception" in {
     val result = FilesUtils.listFiles(List(""))
-    result.left.get shouldBe a[Throwable]
+    result.swap.toOption.get shouldBe a[Throwable]
   }
 
   "FilesUtils.filterByExtension" should "valid file's extension againt the provided ones : 1st test" in {
@@ -95,7 +95,7 @@ class FilesUtilsSpec extends AnyFlatSpec with Matchers with BeforeAndAfter with 
     Files.createDirectories(new File(srcPath + "/d/e").toPath)
     Files.createFile(new File(srcPath + "/d/e/file.txt").toPath)
     val result = FilesUtils.listNonEmptyFoldersRecursively(srcPath)
-    result.right.get should contain theSameElementsAs List(
+    result.toOption.get should contain theSameElementsAs List(
       srcPath + "/a",
       srcPath + "/c",
       srcPath + "/d",
@@ -106,7 +106,7 @@ class FilesUtilsSpec extends AnyFlatSpec with Matchers with BeforeAndAfter with 
 
   "FilesUtils.listNonEmptyFoldersRecursively" should "throw an exception" in {
     val result = FilesUtils.listNonEmptyFoldersRecursively("")
-    result.left.get shouldBe a[Throwable]
+    result.swap.toOption.get shouldBe a[Throwable]
   }
 
   "FilesUtils.reversePathSeparator" should "reverse path separator" in {
@@ -118,13 +118,13 @@ class FilesUtilsSpec extends AnyFlatSpec with Matchers with BeforeAndAfter with 
     val time = System.currentTimeMillis().toString
     val srcPath = s"/tmp/data-highway/input-$time/dataset"
     val result = FilesUtils.createFile(srcPath, "file.txt", "some content")
-    result.right.get shouldBe ()
-    FilesUtils.getLines(srcPath + "/file.txt").right.get.toList.head shouldBe "some content"
+    result.toOption.get shouldBe ()
+    FilesUtils.getLines(srcPath + "/file.txt").toOption.get.toList.head shouldBe "some content"
   }
 
   "FilesUtils.create" should "throw an exception" in {
     val result = FilesUtils.createFile("", "", "some content")
-    result.left.get shouldBe a[Throwable]
+    result.swap.toOption.get shouldBe a[Throwable]
   }
 
   "FilesUtils.movePathContent" should "move folder from source to destination" in {
@@ -134,10 +134,10 @@ class FilesUtilsSpec extends AnyFlatSpec with Matchers with BeforeAndAfter with 
     Files.createDirectories(new File(srcPath).toPath)
     Files.createFile(new File(srcPath + "/file.txt").toPath)
     val result = FilesUtils.movePathContent(srcPath, destPath)
-    result.right.get.head shouldBe destPath
+    result.toOption.get.head shouldBe destPath
     FilesUtils
       .listFiles(List(destPath + "/dataset"))
-      .right
+      .toOption
       .get
       .head
       .getName shouldBe "file.txt"
@@ -150,10 +150,10 @@ class FilesUtilsSpec extends AnyFlatSpec with Matchers with BeforeAndAfter with 
     Files.createDirectories(new File(srcPath).toPath)
     Files.createFile(new File(srcPath + "/file.txt").toPath)
     val result = FilesUtils.movePathContent(srcPath + "/file.txt", destPath)
-    result.right.get.head shouldBe destPath
+    result.toOption.get.head shouldBe destPath
     FilesUtils
       .listFiles(List(destPath))
-      .right
+      .toOption
       .get
       .head
       .getName shouldBe "file.txt"
@@ -166,7 +166,7 @@ class FilesUtilsSpec extends AnyFlatSpec with Matchers with BeforeAndAfter with 
     Files.createDirectories(new File(srcPath).toPath)
     Files.createFile(new File(srcPath + "/file.txt").toPath)
     val result = FilesUtils.movePathContent(srcPath + "/non-existent", destPath + "/non-existent")
-    result.left.get shouldBe a[Throwable]
+    result.swap.toOption.get shouldBe a[Throwable]
   }
 
   "FilesUtils.cleanup" should "delete the path content" in {
@@ -177,7 +177,7 @@ class FilesUtilsSpec extends AnyFlatSpec with Matchers with BeforeAndAfter with 
     FilesUtils.cleanup(srcPath)
     FilesUtils
       .listFiles(List(srcPath))
-      .right
+      .toOption
       .get shouldBe List()
   }
 
@@ -189,7 +189,7 @@ class FilesUtilsSpec extends AnyFlatSpec with Matchers with BeforeAndAfter with 
     val out = new BufferedWriter(fstream)
     out.write("line1\nline2\nline3")
     out.close()
-    val result = FilesUtils.getLines(srcPath + s"/file-$time.txt").right.get.toList
+    val result = FilesUtils.getLines(srcPath + s"/file-$time.txt").toOption.get.toList
     result shouldBe List("line1", "line2", "line3")
   }
 
@@ -205,7 +205,7 @@ class FilesUtilsSpec extends AnyFlatSpec with Matchers with BeforeAndAfter with 
     Files.createFile(new File(srcPath3 + "/file.txt").toPath)
 
     val result = FilesUtils.filterNonEmptyFolders(List(srcPath1, srcPath2, srcPath3))
-    result.right.get shouldBe List(srcPath1, srcPath3)
+    result.toOption.get shouldBe List(srcPath1, srcPath3)
   }
 
   "FilesUtils.filterNonEmptyFolders" should "throw an exception" in {
@@ -215,7 +215,7 @@ class FilesUtilsSpec extends AnyFlatSpec with Matchers with BeforeAndAfter with 
     val srcPath3 = s"/tmp/data-highway/input-$time/dataset3"
 
     val result = FilesUtils.filterNonEmptyFolders(List(srcPath1, srcPath2, srcPath3))
-    result.left.get shouldBe a[Throwable]
+    result.swap.toOption.get shouldBe a[Throwable]
   }
 
   "FilesUtils.getFileNameAndParentFolderFromPath" should "get filename and its parent" in {

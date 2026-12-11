@@ -11,7 +11,14 @@ Global / onLoad := (Global / onLoad).value.andThen { state =>
   state
 }
 
-scalaVersion := "2.13.18" // must not be older than the scala-library some dependencies pull
+// Not 3.8 or later: from 3.8 the standard library is compiled by Scala 3 and lacks the Scala 2 signatures that
+// Spark's runtime reflection (scala-reflect 2.13: sessions, encoders, UDFs) reads, so Spark fails to start
+// ("class Array does not have a member apply"). Move up once Spark supports it.
+scalaVersion := "3.7.4"
+
+// Libraries with no Scala 3 build (Spark and its plugins, Kafka) are used through their Scala 2.13 jars:
+// Scala 3 can call Scala 2.13 code. Spark doesn't officially support Scala 3, so the tests are what vouch for it.
+def scala213(module: ModuleID): ModuleID = module.cross(CrossVersion.for3Use2_13)
 
 // Every dependency resolves from Maven Central. The former Bintray (shut down in 2021)
 // and plain-HTTP Typesafe resolvers are gone: current sbt refuses HTTP sources.
@@ -54,35 +61,37 @@ val logbackVersion = "1.5.18"
 val scalaLoggingVersion = "3.9.6"
 
 libraryDependencies ++= Seq(
-  "com.github.pureconfig" %% "pureconfig" % pureconfigVersion,
+  "com.github.pureconfig" %% "pureconfig-core" % pureconfigVersion,
+  "com.github.pureconfig" %% "pureconfig-generic-scala3" % pureconfigVersion, // `derives ConfigReader`
   "org.scalatest" %% "scalatest" % scalatestVersion % Test,
   "org.typelevel" %% "cats-core" % catsVersion,
   "org.typelevel" %% "cats-effect" % catsEffectVersion,
-  "org.apache.spark" %% "spark-core" % sparkVersion,
-  "org.apache.spark" %% "spark-sql" % sparkVersion, // XML is built in since Spark 4.0 (spark-xml is gone)
-  "org.apache.spark" %% "spark-hive" % sparkVersion,
-  "org.apache.spark" %% "spark-avro" % sparkVersion,
-  "org.apache.spark" %% "spark-streaming" % sparkVersion,
-  "org.apache.spark" %% "spark-sql-kafka-0-10" % sparkVersion,
+  scala213("org.apache.spark" %% "spark-core" % sparkVersion),
+  scala213("org.apache.spark" %% "spark-sql" % sparkVersion), // XML is built in since Spark 4.0 (spark-xml is gone)
+  scala213("org.apache.spark" %% "spark-hive" % sparkVersion),
+  scala213("org.apache.spark" %% "spark-avro" % sparkVersion),
+  scala213("org.apache.spark" %% "spark-streaming" % sparkVersion),
+  scala213("org.apache.spark" %% "spark-sql-kafka-0-10" % sparkVersion),
   // The default spark-excel jar is a fat jar bundling Scala 2.13.16, commons and log4j, which shadow the real ones
   // in the assembly (NoSuchMethodError at runtime). The "thin" jar has only its own classes; its POM brings the rest.
-  "dev.mauch" %% "spark-excel" % sparkExcelVersion classifier "thin",
+  scala213("dev.mauch" %% "spark-excel" % sparkExcelVersion classifier "thin"),
   // No Spark connector supports Cassandra on Spark 4: the plain Java driver is used instead.
   "org.apache.cassandra" % "java-driver-core" % cassandraDriverVersion,
-  "com.github.mrpowers" %% "spark-fast-tests" % sparkFastTestsVersion % Test,
+  scala213("com.github.mrpowers" %% "spark-fast-tests" % sparkFastTestsVersion % Test),
   // Hadoop comes from Spark as the shaded hadoop-client-api / hadoop-client-runtime jars, which Spark's
   // own code expects (its XML writer uses the shaded Woodstox). Don't add unshaded Hadoop jars next to them.
   "org.apache.hadoop" % "hadoop-client-minicluster" % hadoopVersion % Test, // the shaded mini cluster
   "org.testcontainers" % "testcontainers" % "2.0.5" % Test, // a real Cassandra for CassandraStoreSpec
-  "org.apache.kafka" %% "kafka" % kafkaVersion,
-  "org.apache.kafka" %% "kafka-streams-scala" % kafkaVersion,
-  "io.github.embeddedkafka" %% "embedded-kafka" % kafkaVersion % Test,
+  scala213("org.apache.kafka" %% "kafka" % kafkaVersion),
+  scala213("org.apache.kafka" %% "kafka-streams-scala" % kafkaVersion),
+  scala213("io.github.embeddedkafka" %% "embedded-kafka" % kafkaVersion % Test), // its Scala 3 builds are for Kafka 4
   "ch.qos.logback" % "logback-classic" % logbackVersion,
   "com.typesafe.scala-logging" %% "scala-logging" % scalaLoggingVersion,
   "org.http4s" %% "http4s-dsl" % http4sVersion,
   "org.http4s" %% "http4s-ember-server" % http4sVersion,
   "org.http4s" %% "http4s-circe" % http4sVersion,
   "io.circe" %% "circe-generic" % circeVersion,
+  "io.circe" %% "circe-jawn" % circeVersion, // parses the route in Dispatcher.main (http4s-circe brings it too)
   "io.circe" %% "circe-parser" % circeVersion % Test,
   "com.sksamuel.elastic4s" %% "elastic4s-client-esjava" % elastic4sVersion,
   "org.postgresql" % "postgresql" % postgresVersion
@@ -93,14 +102,19 @@ excludeDependencies ++= Seq(
   ExclusionRule("org.apache.logging.log4j", "log4j-slf4j2-impl"),
   ExclusionRule("org.apache.logging.log4j", "log4j-slf4j-impl"),
   ExclusionRule("org.slf4j", "slf4j-log4j12"),
-  ExclusionRule("org.slf4j", "slf4j-reload4j")
+  ExclusionRule("org.slf4j", "slf4j-reload4j"),
+  // A module may be on the classpath once, as either its Scala 2.13 or its Scala 3 build. Spark (2.13) needs the
+  // 2.13 Jackson module and scala-xml; our code needs scala-logging's Scala 3 macros (Kafka only calls Logger).
+  ExclusionRule("com.fasterxml.jackson.module", "jackson-module-scala_3"),
+  ExclusionRule("org.scala-lang.modules", "scala-xml_3"),
+  ExclusionRule("com.typesafe.scala-logging", "scala-logging_2.13")
 )
 
 dependencyOverrides ++= Seq(
   "com.fasterxml.jackson.core" % "jackson-core" % jacksonVersion,
   "com.fasterxml.jackson.core" % "jackson-databind" % jacksonVersion,
   "com.fasterxml.jackson.core" % "jackson-annotations" % jacksonVersion,
-  "com.fasterxml.jackson.module" %% "jackson-module-scala" % jacksonVersion
+  "com.fasterxml.jackson.module" % "jackson-module-scala_2.13" % jacksonVersion // the one Spark uses
 )
 
 // Spark on Java 17+ needs these JDK internals opened (the list spark-submit adds,
@@ -138,6 +152,5 @@ Test / javaOptions ++= sparkJavaOptions ++ Seq(
 run / fork := true
 run / javaOptions ++= sparkJavaOptions
 
-// -Ymacro-annotations replaces the macro paradise plugin; partial unification is on by default in 2.13.
-scalacOptions += "-Ymacro-annotations"
+scalacOptions ++= Seq("-deprecation", "-feature")
 Test / parallelExecution := false

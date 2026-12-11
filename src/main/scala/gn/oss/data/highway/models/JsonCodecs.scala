@@ -30,7 +30,7 @@ object JsonCodecs {
     * @param plain   The choices that can be written as a bare string
     * @param options The choices that can be written as an object holding their options
     */
-  private def choice[A](what: String, plain: Map[String, A], options: Map[String, Decoder[_ <: A]]): Decoder[A] = {
+  private def choice[A](what: String, plain: Map[String, A], options: Map[String, Decoder[? <: A]]): Decoder[A] = {
     val names = (plain.keys ++ options.keys).toList.distinct.sorted.map(n => s"'$n'").mkString(", ")
     Decoder.instance { c =>
       c.value.fold(
@@ -50,7 +50,7 @@ object JsonCodecs {
             case List(name) =>
               val field = c.downField(name)
               options.get(name) match {
-                case Some(decoder) => field.as(decoder).map(value => value: A)
+                case Some(decoder) => field.as(using decoder).map(value => value: A)
                 case scala.None if plain.contains(name) =>
                   // `{"avro": {}}` is accepted as a spelled-out `"avro"`.
                   if (field.focus.flatMap(_.asObject).exists(_.isEmpty)) Right(plain(name))
@@ -207,8 +207,8 @@ object JsonCodecs {
           rowTag <- required[String](c, "row-tag")
         } yield XML(rootTag, rowTag)
       },
-      "parquet" -> fields("compression")(c => optional[ParquetCompression](c, "compression").map(PARQUET)),
-      "orc" -> fields("compression")(c => optional[OrcCompression](c, "compression").map(ORC))
+      "parquet" -> fields("compression")(c => optional[ParquetCompression](c, "compression").map(PARQUET.apply)),
+      "orc" -> fields("compression")(c => optional[OrcCompression](c, "compression").map(ORC.apply))
     )
   )
 
@@ -244,12 +244,12 @@ object JsonCodecs {
           offset <- required[Offset](c, "offset")
         } yield PureKafkaConsumer(brokers, group, offset)
       },
-      "pure-kafka-streams-consumer" -> brokersAppIdAndOffset(PureKafkaStreamsConsumer),
-      "spark-kafka-plugin-consumer" -> brokersAndOffset(SparkKafkaPluginConsumer),
-      "pure-kafka-producer" -> brokersOnly(PureKafkaProducer),
-      "spark-kafka-plugin-producer" -> brokersOnly(SparkKafkaPluginProducer),
-      "pure-kafka-streams-producer" -> brokersAppIdAndOffset(PureKafkaStreamsProducer),
-      "spark-kafka-plugin-streams-producer" -> brokersAndOffset(SparkKafkaPluginStreamsProducer)
+      "pure-kafka-streams-consumer" -> brokersAppIdAndOffset(PureKafkaStreamsConsumer.apply),
+      "spark-kafka-plugin-consumer" -> brokersAndOffset(SparkKafkaPluginConsumer.apply),
+      "pure-kafka-producer" -> brokersOnly(PureKafkaProducer.apply),
+      "spark-kafka-plugin-producer" -> brokersOnly(SparkKafkaPluginProducer.apply),
+      "pure-kafka-streams-producer" -> brokersAppIdAndOffset(PureKafkaStreamsProducer.apply),
+      "spark-kafka-plugin-streams-producer" -> brokersAndOffset(SparkKafkaPluginStreamsProducer.apply)
     )
   )
 
@@ -267,18 +267,18 @@ object JsonCodecs {
     "search query",
     plain = Map("match-all" -> MatchAllQuery),
     options = Map(
-      "match" -> fieldAndValue.map(MatchQuery),
-      "multi-match" -> single[List[String], SearchQuery]("values")(MultiMatchQuery),
-      "term" -> fieldAndValue.map(TermQuery),
+      "match" -> fieldAndValue.map(MatchQuery.apply),
+      "multi-match" -> single[List[String], SearchQuery]("values")(MultiMatchQuery.apply),
+      "term" -> fieldAndValue.map(TermQuery.apply),
       "terms" -> fields("field", "values") { c =>
         for {
           name <- required[String](c, "field")
           values <- required[List[String]](c, "values")
         } yield TermsQuery(FieldValues(name, values))
       },
-      "common-terms" -> fieldAndValue.map(CommonTermsQuery),
-      "query-string" -> single[String, SearchQuery]("query")(QueryStringQuery),
-      "simple-string" -> single[String, SearchQuery]("query")(SimpleStringQuery),
+      "common-terms" -> fieldAndValue.map(CommonTermsQuery.apply),
+      "query-string" -> single[String, SearchQuery]("query")(QueryStringQuery.apply),
+      "simple-string" -> single[String, SearchQuery]("query")(SimpleStringQuery.apply),
       "prefix" -> fieldAndValue.map(field => PrefixQuery(Prefix(field.name, field.value))),
       "more-like-this" -> fields("fields", "like-texts") { c =>
         for {
@@ -290,19 +290,19 @@ object JsonCodecs {
         for {
           name <- required[String](c, "field")
           rangeType <- required[RangeType](c, "range-type")
-          lte <- optional[String](c, "lte")(boundDecoder)
-          gte <- optional[String](c, "gte")(boundDecoder)
+          lte <- optional[String](c, "lte")(using boundDecoder)
+          gte <- optional[String](c, "gte")(using boundDecoder)
         } yield RangeQuery(RangeField(rangeType, name, lte, gte))
       },
-      "exists" -> single[String, SearchQuery]("field")(ExistsQuery),
-      "wildcard" -> fieldAndValue.map(WildcardQuery),
-      "regex" -> fieldAndValue.map(RegexQuery),
-      "fuzzy" -> fieldAndValue.map(FuzzyQuery),
-      "ids" -> single[List[String], SearchQuery]("values")(IdsQuery),
+      "exists" -> single[String, SearchQuery]("field")(ExistsQuery.apply),
+      "wildcard" -> fieldAndValue.map(WildcardQuery.apply),
+      "regex" -> fieldAndValue.map(RegexQuery.apply),
+      "fuzzy" -> fieldAndValue.map(FuzzyQuery.apply),
+      "ids" -> single[List[String], SearchQuery]("values")(IdsQuery.apply),
       "bool-match-phrase" -> fields("bool-filter", "fields") { c =>
         for {
           filter <- required[BoolFilter](c, "bool-filter")
-          matches <- required[List[Field]](c, "fields")(Decoder.decodeList(fieldAndValue))
+          matches <- required[List[Field]](c, "fields")(using Decoder.decodeList(using fieldAndValue))
         } yield BoolMatchPhraseQuery(filter, matches)
       }
     )
@@ -315,7 +315,7 @@ object JsonCodecs {
   // ---------------------------------------------------------------- inputs and outputs
 
   /** Every kind of input can also be an output. */
-  implicit val plugDecoder: Decoder[Input with Output] = choice[Input with Output](
+  implicit val plugDecoder: Decoder[Input & Output] = choice[Input & Output](
     "input or output",
     plain = Map.empty,
     options = Map(
@@ -356,8 +356,8 @@ object JsonCodecs {
   /** The body of `POST /conversion/route`. */
   implicit val routeDecoder: Decoder[Route] = fields("input", "output", "storage", "save-mode") { c =>
     for {
-      input <- required[Input with Output](c, "input")
-      output <- required[Input with Output](c, "output")
+      input <- required[Input & Output](c, "input")
+      output <- required[Input & Output](c, "output")
       storage <- optional[Storage](c, "storage")
       saveMode <- optional[Consistency](c, "save-mode")
     } yield Route(input, output, storage, saveMode)
@@ -388,13 +388,13 @@ object JsonCodecs {
       "index-creation" -> fields("index", "mapping") { c =>
         for {
           index <- required[String](c, "index")
-          mapping <- optional[String](c, "mapping")(jsonText)
+          mapping <- optional[String](c, "mapping")(using jsonText)
         } yield ElasticOps(IndexCreation(index, mapping))
       },
       "index-mapping" -> fields("index", "mapping") { c =>
         for {
           index <- required[String](c, "index")
-          mapping <- required[String](c, "mapping")(jsonText)
+          mapping <- required[String](c, "mapping")(using jsonText)
         } yield ElasticOps(IndexMapping(index, mapping))
       },
       "index-deletion" -> single[String, Query]("index")(i => ElasticOps(IndexDeletion(i)))
@@ -421,6 +421,5 @@ object JsonCodecs {
 
   implicit val errorEncoder: Encoder[DataHighwayErrorResponse] = Encoder.instance {
     case DataHighwayError(message, cause) => errorJson(message, cause)
-    case other                            => errorJson(Option(other.getMessage).getOrElse(other.toString))
   }
 }

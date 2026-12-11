@@ -27,7 +27,7 @@ class JsonSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach wit
     val actual =
       DataFrameUtils
         .loadDataFrame(JSON, jsonFolder + "output/mock-data-2")
-        .right
+        .toOption
         .get
         .orderBy("id")
         .select("id", "first_name", "last_name", "email", "gender", "ip_address")
@@ -40,7 +40,7 @@ class JsonSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach wit
     val actual =
       DataFrameUtils
         .loadDataFrame(JSON, jsonFolder + "output/mock-data-2")
-        .right
+        .toOption
         .get
         .orderBy("id")
         .select("id", "first_name", "last_name", "email", "gender", "ip_address")
@@ -54,7 +54,7 @@ class JsonSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach wit
     val actual =
       DataFrameUtils
         .loadDataFrame(JSON, jsonFolder + "output/mock-data-2")
-        .right
+        .toOption
         .get
         .orderBy("id")
         .select("id", "first_name", "last_name", "email", "gender", "ip_address")
@@ -73,7 +73,7 @@ class JsonSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach wit
     val actual =
       DataFrameUtils
         .loadDataFrame(JSON, jsonFolder + "output/mock-data-2")
-        .right
+        .toOption
         .get
         .orderBy("id")
         .select("id", "first_name", "last_name", "email", "gender", "ip_address")
@@ -92,7 +92,7 @@ class JsonSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach wit
     val actual =
       DataFrameUtils
         .loadDataFrame(JSON, jsonFolder + "output/mock-data-2")
-        .right
+        .toOption
         .get
         .orderBy("id")
         .select("id", "first_name", "last_name", "email", "gender", "ip_address")
@@ -111,7 +111,7 @@ class JsonSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach wit
     val actual =
       DataFrameUtils
         .loadDataFrame(JSON, jsonFolder + "output/folder1/mock-xlsx-data-13")
-        .right
+        .toOption
         .get
         .orderBy("id")
         .select("id", "first_name", "last_name", "email", "gender", "ip_address")

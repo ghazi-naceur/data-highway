@@ -43,7 +43,7 @@ class KafkaExtractorSpec
 //        )
 //
 //        val result = FilesUtils.listFiles(List(s"/tmp/data-highway/kafka-to-file/$time"))
-//        result.right.get.size shouldBe 3
+//        result.toOption.get.size shouldBe 3
       }
     }
     EmbeddedKafka.stop()
@@ -54,7 +54,7 @@ class KafkaExtractorSpec
       val userDefinedConfig = EmbeddedKafkaConfig(kafkaPort = 0, zooKeeperPort = 0)
       withRunningKafkaOnFoundPort(userDefinedConfig) { implicit actualConfig =>
 //        val result = KafkaSampler.sinkWithPureKafka("", "", Local, "", Earliest, "", null)
-//        result.left.get shouldBe a[KafkaError]
+//        result.swap.toOption.get shouldBe a[KafkaError]
       }
     }
     EmbeddedKafka.stop()
@@ -79,7 +79,7 @@ class KafkaExtractorSpec
 //        )
 //
 //        val result = FilesUtils.listFiles(List(s"/tmp/data-highway/kafka-to-file/$time"))
-//        result.right.get.size shouldBe 3
+//        result.toOption.get.size shouldBe 3
       }
     }
     EmbeddedKafka.stop()

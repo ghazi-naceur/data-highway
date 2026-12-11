@@ -35,6 +35,7 @@ class ElasticsearchSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll
     finally socket.close()
   }
 
+  @annotation.nowarn("cat=deprecation") // a fixed host port: the Elasticsearch client reads it once
   private class Server(version: String)
       extends FixedHostPortGenericContainer[Server](s"elasticsearch:$version")
 
@@ -105,9 +106,9 @@ class ElasticsearchSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll
     }
 
     it should "index JSON files one document at a time, then in bulk" in {
-      ElasticSink.handleElasticsearchChannel(File(JSON, inputCopy().toString), Elasticsearch(index, bulkEnabled = false, scala.None), Some(Local)) shouldBe a[Right[_, _]]
+      ElasticSink.handleElasticsearchChannel(File(JSON, inputCopy().toString), Elasticsearch(index, bulkEnabled = false, scala.None), Some(Local)) shouldBe a[Right[?, ?]]
       count(index) shouldBe 10
-      ElasticSink.handleElasticsearchChannel(File(JSON, inputCopy().toString), Elasticsearch(index, bulkEnabled = true, scala.None), Some(Local)) shouldBe a[Right[_, _]]
+      ElasticSink.handleElasticsearchChannel(File(JSON, inputCopy().toString), Elasticsearch(index, bulkEnabled = true, scala.None), Some(Local)) shouldBe a[Right[?, ?]]
       count(index) shouldBe 20 // every person twice: searches below scroll past the first page of 10
     }
 
@@ -144,19 +145,19 @@ class ElasticsearchSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll
         File(JSON, output),
         Some(Local),
         Some(Overwrite)
-      ) shouldBe a[Right[_, _]]
+      ) shouldBe a[Right[?, ?]]
       spark.read.json(s"$output/$index").count() shouldBe 6 // one folder per source index
     }
 
     it should "add a mapping to an existing index" in {
-      ElasticAdminOps.execute(IndexMapping(index, """{"properties": {"age": {"type": "integer"}}}""")) shouldBe a[Right[_, _]]
+      ElasticAdminOps.execute(IndexMapping(index, """{"properties": {"age": {"type": "integer"}}}""")) shouldBe a[Right[?, ?]]
       import com.sksamuel.elastic4s.ElasticDsl._
       val mappings = esClient.execute(getMapping(index)).await.result
       mappings.flatMap(_.mappings.keys) should contain("age")
     }
 
     it should "delete the index" in {
-      ElasticAdminOps.execute(IndexDeletion(index)) shouldBe a[Right[_, _]]
+      ElasticAdminOps.execute(IndexDeletion(index)) shouldBe a[Right[?, ?]]
       exists(index) shouldBe false
     }
 

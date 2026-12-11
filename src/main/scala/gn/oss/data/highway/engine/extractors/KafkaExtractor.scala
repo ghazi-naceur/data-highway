@@ -12,7 +12,6 @@ import gn.oss.data.highway.engine.converter.FileConverter
 import gn.oss.data.highway.engine.sinks.{DBConnectorSink, ElasticSink}
 import gn.oss.data.highway.models.DataHighwayRuntimeException.{
   KafkaConsumerMissingModeError,
-  KafkaConsumerSupportModeError,
   MustHaveSaveModeError,
   MustNotHaveSaveModeError
 }
@@ -134,7 +133,6 @@ object KafkaExtractor extends HdfsUtils with LazyLogging {
                   )
                 }
                 SharedUtils.constructIOResponse(input, output, result)
-              case _ => Left(KafkaConsumerSupportModeError)
             }
           case Left(thr) => Left(thr)
         }
@@ -258,7 +256,6 @@ object KafkaExtractor extends HdfsUtils with LazyLogging {
     brokerUrls: String,
     offset: Offset
   ): Either[Throwable, Unit] = {
-    import session.implicits._
     val computedOffset = offset match {
       case Latest =>
         logger.warn(s"Starting offset can't be '$offset' for batch queries on Kafka. So, we'll set it at 'Earliest'.")
@@ -271,10 +268,7 @@ object KafkaExtractor extends HdfsUtils with LazyLogging {
       .option("startingOffsets", computedOffset.value)
       .option("subscribe", kafka.topic)
       .load()
-      .selectExpr("CAST(key AS STRING)", "CAST(value AS STRING)")
-      .as[(String, String)]
-      .toDF()
-      .select("value")
+      .selectExpr("CAST(value AS STRING) AS value")
     for {
       lines <- DataFrameUtils.convertDataFrameToJsonLines(frame)
       result <- lines.traverse(line => {
@@ -286,7 +280,7 @@ object KafkaExtractor extends HdfsUtils with LazyLogging {
         }
       })
       _ <- dispatchDataToOutput(tempoLocation, output, storage, consistency)
-    } yield result
+    } yield ()
   }
 
   /**
@@ -305,7 +299,7 @@ object KafkaExtractor extends HdfsUtils with LazyLogging {
     consistency: Option[Consistency]
   ): Either[Throwable, Unit] = {
     Either.catchNonFatal {
-      consistency match {
+      val written: Either[Throwable, Any] = consistency match {
         case Some(consist) =>
           output match {
             case file @ File(_, _) => convertUsingBasicSink(tempoLocation, file, storage, consist.toSaveMode)
@@ -324,7 +318,8 @@ object KafkaExtractor extends HdfsUtils with LazyLogging {
             case _ => Left(MustHaveSaveModeError)
           }
       }
-    }
+      written
+    }.flatten.map(_ => ())
   }
 
   /**

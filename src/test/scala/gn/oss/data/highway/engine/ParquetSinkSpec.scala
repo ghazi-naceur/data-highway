@@ -27,7 +27,7 @@ class ParquetSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach 
     val actual =
       DataFrameUtils
         .loadDataFrame(PARQUET(None), parquetFolder + "output/mock-data-2")
-        .right
+        .toOption
         .get
         .orderBy("id")
 
@@ -45,7 +45,7 @@ class ParquetSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach 
     val actual =
       DataFrameUtils
         .loadDataFrame(PARQUET(None), parquetFolder + "output/mock-data-2")
-        .right
+        .toOption
         .get
         .orderBy("id")
 
@@ -64,7 +64,7 @@ class ParquetSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach 
     val actual =
       DataFrameUtils
         .loadDataFrame(PARQUET(None), parquetFolder + "output/mock-data-2")
-        .right
+        .toOption
         .get
         .orderBy("id")
         .select("id", "first_name", "last_name", "email", "gender", "ip_address")
@@ -83,7 +83,7 @@ class ParquetSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach 
     val actual =
       DataFrameUtils
         .loadDataFrame(PARQUET(None), parquetFolder + "output/mock-data-2")
-        .right
+        .toOption
         .get
         .orderBy("id")
         .select("id", "first_name", "last_name", "email", "gender", "ip_address")
@@ -102,7 +102,7 @@ class ParquetSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach 
     val actual =
       DataFrameUtils
         .loadDataFrame(PARQUET(None), parquetFolder + "output/mock-data-2")
-        .right
+        .toOption
         .get
         .orderBy("id")
         .select("id", "first_name", "last_name", "email", "gender", "ip_address")
@@ -121,7 +121,7 @@ class ParquetSinkSpec extends AnyFlatSpec with Matchers with BeforeAndAfterEach 
     val actual =
       DataFrameUtils
         .loadDataFrame(PARQUET(None), parquetFolder + "output/folder1/mock-xlsx-data-13")
-        .right
+        .toOption
         .get
         .orderBy("id")
         .select("id", "first_name", "last_name", "email", "gender", "ip_address")

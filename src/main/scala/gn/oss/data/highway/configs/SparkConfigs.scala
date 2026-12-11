@@ -2,9 +2,9 @@ package gn.oss.data.highway.configs
 
 import gn.oss.data.highway.models.LogLevel
 import org.apache.spark.sql.SparkSession
-import pureconfig.generic.auto._
+import pureconfig.ConfigReader
 
-case class SparkConfigs(appName: String, masterUrl: String, generateSuccessFile: Boolean, logLevel: LogLevel)
+case class SparkConfigs(appName: String, masterUrl: String, generateSuccessFile: Boolean, logLevel: LogLevel) derives ConfigReader
 
 trait SparkUtils extends CassandraUtils {
   val sparkConf: SparkConfigs = ConfigLoader().loadConfigs[SparkConfigs]("spark")

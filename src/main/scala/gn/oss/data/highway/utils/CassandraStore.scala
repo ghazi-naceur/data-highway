@@ -49,7 +49,7 @@ object CassandraStore {
       spark.read
         .schema(schema)
         .option("timestampFormat", ReadTimestampFormat)
-        .json(spark.createDataset(rows)(Encoders.STRING))
+        .json(spark.createDataset(rows)(using Encoders.STRING))
     }
 
   def save(df: DataFrame, conf: CassandraConfigs, keyspace: String, table: String, saveMode: SaveMode): Unit = {
@@ -76,7 +76,7 @@ object CassandraStore {
   }
 
   private def insert(df: DataFrame, conf: CassandraConfigs, target: String): Unit = {
-    val json = df.select(to_json(struct(df.columns.map(c => col(s"`$c`")): _*), Map("timestampFormat" -> WriteTimestampFormat)))
+    val json = df.select(to_json(struct(df.columns.map(c => col(s"`$c`"))*), Map("timestampFormat" -> WriteTimestampFormat)))
     json.foreachPartition { (rows: Iterator[org.apache.spark.sql.Row]) =>
       if (rows.nonEmpty) {
         val session = openSession(conf)

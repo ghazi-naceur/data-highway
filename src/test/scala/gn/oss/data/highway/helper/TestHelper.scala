@@ -3,10 +3,12 @@ package gn.oss.data.highway.helper
 import org.apache.hadoop.conf.Configuration
 import org.apache.hadoop.fs.FileSystem
 import org.apache.hadoop.hdfs.MiniDFSCluster
-import org.apache.spark.sql.{DataFrame, SparkSession}
+import org.apache.spark.sql.{DataFrame, Row, SparkSession}
+import org.apache.spark.sql.types.{DoubleType, StringType, StructField, StructType}
 
 import java.io.File
 import java.nio.file.{Files, Paths}
+import scala.jdk.CollectionConverters.*
 import scala.reflect.io.Directory
 
 case class HdfsEntity(fs: FileSystem, hdfsUri: String)
@@ -30,25 +32,30 @@ trait TestHelper {
   val xmlFolder = "src/test/resources/data/xml/"
   val csvFolder = "src/test/resources/data/csv/"
 
-  val expected: DataFrame = {
-    import spark.implicits._
-    List(
-      (6.0, "Marquita", "Jarrad", "mjarrad5@rakuten.co.jp", "Female", "247.246.40.151"),
-      (7.0, "Bordie", "Altham", "baltham6@hud.gov", "Male", "234.202.91.240"),
-      (8.0, "Dom", "Greson", "dgreson7@somehting.com", "Male", "103.7.243.71"),
-      (9.0, "Alphard", "Meardon", "ameardon8@comsenz.com", "Male", "37.31.17.200"),
-      (10.0, "Reynold", "Neighbour", "rneighbour9@gravatar.com", "Male", "215.57.123.52")
-    ).toDF("id", "first_name", "last_name", "email", "gender", "ip_address")
-  }
+  /** A DataFrame from plain rows: Spark's tuple encoders (`.toDF`) need Scala 2 type tags, which Scala 3 lacks. */
+  def dataFrame(schema: StructType, rows: Seq[Any]*): DataFrame =
+    spark.createDataFrame(rows.map(values => Row.fromSeq(values)).asJava, schema)
 
-  val expected2: DataFrame = {
-    import spark.implicits._
-    List(
-      (1.0, "Cass", "Roux", "croux0@flavors.me", "Male", "97.27.35.122"),
-      (2.0, "Tabbitha", "Richfield", "trichfield1@imageshack.us", "Female", "133.61.220.171"),
-      (3.0, "Patrizia", "Dwane", "pdwane2@multiply.com", "Female", "53.91.92.116")
-    ).toDF("id", "first_name", "last_name", "email", "gender", "ip_address")
-  }
+  private val personSchema = StructType(
+    StructField("id", DoubleType, nullable = false) ::
+      List("first_name", "last_name", "email", "gender", "ip_address").map(StructField(_, StringType))
+  )
+
+  val expected: DataFrame = dataFrame(
+    personSchema,
+    List(6.0, "Marquita", "Jarrad", "mjarrad5@rakuten.co.jp", "Female", "247.246.40.151"),
+    List(7.0, "Bordie", "Altham", "baltham6@hud.gov", "Male", "234.202.91.240"),
+    List(8.0, "Dom", "Greson", "dgreson7@somehting.com", "Male", "103.7.243.71"),
+    List(9.0, "Alphard", "Meardon", "ameardon8@comsenz.com", "Male", "37.31.17.200"),
+    List(10.0, "Reynold", "Neighbour", "rneighbour9@gravatar.com", "Male", "215.57.123.52")
+  )
+
+  val expected2: DataFrame = dataFrame(
+    personSchema,
+    List(1.0, "Cass", "Roux", "croux0@flavors.me", "Male", "97.27.35.122"),
+    List(2.0, "Tabbitha", "Richfield", "trichfield1@imageshack.us", "Female", "133.61.220.171"),
+    List(3.0, "Patrizia", "Dwane", "pdwane2@multiply.com", "Female", "53.91.92.116")
+  )
 
   val hdfsEntity: HdfsEntity = {
     val baseDir = Files.createTempDirectory("test_hdfs").toFile.getAbsoluteFile

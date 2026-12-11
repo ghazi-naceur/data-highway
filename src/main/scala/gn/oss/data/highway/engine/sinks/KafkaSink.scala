@@ -145,7 +145,7 @@ object KafkaSink extends HdfsUtils with AppUtils with LazyLogging {
                 SharedUtils.constructIOResponse(input, output, result)
               case SparkKafkaPluginStreamsProducer(brokers, offset) =>
                 val result = Either.catchNonFatal {
-                  val thread = new Thread(() => {
+                  val thread = new Thread((() => {
                     publishWithSparkKafkaStreamsPlugin(
                       input.topic,
                       prod,
@@ -154,7 +154,7 @@ object KafkaSink extends HdfsUtils with AppUtils with LazyLogging {
                       checkpointFolder,
                       offset
                     )
-                  })
+                  }): Runnable)
                   thread.start()
                 }
                 SharedUtils.constructIOResponse(input, output, result)
@@ -316,7 +316,7 @@ object KafkaSink extends HdfsUtils with AppUtils with LazyLogging {
   ): Either[Throwable, ShutdownHookThread] = {
     Either.catchNonFatal {
       import org.apache.kafka.streams.scala.ImplicitConversions._
-      import org.apache.kafka.streams.scala.Serdes._
+      import org.apache.kafka.streams.scala.serialization.Serdes._
       val props = new Properties
       props.put(StreamsConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers)
       props.put(StreamsConfig.APPLICATION_ID_CONFIG, streamAppId)

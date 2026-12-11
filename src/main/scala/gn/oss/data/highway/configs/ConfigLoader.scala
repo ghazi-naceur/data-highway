@@ -1,9 +1,7 @@
 package gn.oss.data.highway.configs
 
 import com.typesafe.config.Config
-import gn.oss.data.highway.models.LogLevel
 import pureconfig.{ConfigReader, ConfigSource}
-import pureconfig.generic.semiauto._
 
 case class ConfigLoader() {
 
@@ -33,7 +31,6 @@ case class ConfigLoader() {
     * @return The Config class
     */
   def loadConfigsFromConfigObject[T: ConfigReader](param: String, conf: Config): T = {
-    implicit val offsetConvert: ConfigReader[LogLevel] = deriveEnumerationReader[LogLevel]
     ConfigSource.fromConfig(conf).at(param).load[T] match {
       case Right(config) => config
       case Left(errors) =>

@@ -76,10 +76,10 @@ class JsonCodecsSpec extends AnyFlatSpec with Matchers {
   }
 
   "Kafka modes" should "decode with their options and offset" in {
-    decoded[Input with Output]("""{"kafka": {"topic": "t", "mode": {"pure-kafka-consumer":
+    decoded[Input & Output]("""{"kafka": {"topic": "t", "mode": {"pure-kafka-consumer":
       {"brokers": "localhost:9092", "consumer-group": "g", "offset": "earliest"}}}}""") shouldBe
       Kafka("t", Some(PureKafkaConsumer("localhost:9092", "g", Earliest)))
-    decoded[Input with Output]("""{"kafka": {"topic": "t"}}""") shouldBe Kafka("t", scala.None)
+    decoded[Input & Output]("""{"kafka": {"topic": "t"}}""") shouldBe Kafka("t", scala.None)
     error[KafkaMode](""""pure-kafka-producer"""") shouldBe
       """'pure-kafka-producer' needs options: write it as {"pure-kafka-producer": ...}"""
   }
@@ -119,7 +119,7 @@ class JsonCodecsSpec extends AnyFlatSpec with Matchers {
   }
 
   "Elasticsearch" should "default bulk-enabled to false" in {
-    decoded[Input with Output]("""{"elasticsearch": {"index": "i", "search-query": "match-all"}}""") shouldBe
+    decoded[Input & Output]("""{"elasticsearch": {"index": "i", "search-query": "match-all"}}""") shouldBe
       Elasticsearch("i", bulkEnabled = false, Some(MatchAllQuery))
   }
 
@@ -161,7 +161,7 @@ class JsonCodecsSpec extends AnyFlatSpec with Matchers {
       case (line, Some("route"), json) => withClue(s"README.md:$line ")(decoded[Route](json))
       case (line, Some(_), json)       => withClue(s"README.md:$line ")(decoded[Query](json))
       case (line, scala.None, json) =>
-        val anyOf = List(decode[Route](json), decode[Input with Output](json), decode[SearchQuery](json))
+        val anyOf = List(decode[Route](json), decode[Input & Output](json), decode[SearchQuery](json))
         withClue(s"README.md:$line: ${anyOf.flatMap(_.left.toOption).mkString(" / ")}\n")(anyOf.exists(_.isRight) shouldBe true)
     }
   }

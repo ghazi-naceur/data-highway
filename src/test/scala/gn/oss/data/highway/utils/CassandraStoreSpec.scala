@@ -6,6 +6,7 @@ import java.time.Duration
 import gn.oss.data.highway.configs.CassandraConfigs
 import gn.oss.data.highway.helper.TestHelper
 import org.apache.spark.sql.SaveMode
+import org.apache.spark.sql.types._
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -45,13 +46,21 @@ class CassandraStoreSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAl
 
   override def afterAll(): Unit = cassandra.stop()
 
-  private def people = {
-    import spark.implicits._
-    Seq(
-      (1, "Ada \"the\" Countess", 9.5, true, Date.valueOf("1815-12-10"), Timestamp.valueOf("2026-12-10 10:15:30.123"), Seq("math")),
-      (2, "Alan\\Turing", 8.25, false, Date.valueOf("1912-06-23"), Timestamp.valueOf("2026-01-01 00:00:00"), Seq.empty[String])
-    ).toDF("id", "name", "score", "active", "born", "seen", "tags")
-  }
+  private def people = dataFrame(
+    StructType(
+      List(
+        StructField("id", IntegerType),
+        StructField("name", StringType),
+        StructField("score", DoubleType),
+        StructField("active", BooleanType),
+        StructField("born", DateType),
+        StructField("seen", TimestampType),
+        StructField("tags", ArrayType(StringType))
+      )
+    ),
+    List(1, "Ada \"the\" Countess", 9.5, true, Date.valueOf("1815-12-10"), Timestamp.valueOf("2026-12-10 10:15:30.123"), Seq("math")),
+    List(2, "Alan\\Turing", 8.25, false, Date.valueOf("1912-06-23"), Timestamp.valueOf("2026-01-01 00:00:00"), Seq.empty[String])
+  )
 
   "CassandraStore.save then load" should "round-trip typed rows, including quotes and backslashes" in {
     CassandraStore.save(people, conf, "dh", "person", SaveMode.Append)
@@ -82,8 +91,8 @@ class CassandraStoreSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAl
   }
 
   it should "insert with ErrorIfExists when the table is empty" in {
-    import spark.implicits._
-    CassandraStore.save(Seq((1, "x")).toDF("id", "name"), conf, "dh", "empty_one", SaveMode.ErrorIfExists)
+    val one = dataFrame(StructType(List(StructField("id", IntegerType), StructField("name", StringType))), List(1, "x"))
+    CassandraStore.save(one, conf, "dh", "empty_one", SaveMode.ErrorIfExists)
     CassandraStore.load(spark, conf, "dh", "empty_one").count() shouldBe 1
   }
 

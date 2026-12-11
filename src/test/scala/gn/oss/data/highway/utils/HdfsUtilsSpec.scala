@@ -25,20 +25,20 @@ class HdfsUtilsSpec extends AnyFlatSpec with Matchers with BeforeAndAfter with T
   "HdfsUtils.save" should "throw an exception" in {
     val result = HdfsUtils
       .save(hdfsEntity.fs, "", "some content")
-    result.left.get shouldBe a[Throwable]
+    result.swap.toOption.get shouldBe a[Throwable]
   }
 
   "HdfsUtils.mkdir" should "create a folder" in {
     val time = System.currentTimeMillis().toString
     val result = HdfsUtils
       .mkdir(hdfsEntity.fs, hdfsEntity.hdfsUri + s"/tmp/data-highway/$time/files")
-    result.right.get shouldBe true
+    result.toOption.get shouldBe true
   }
 
   "HdfsUtils.mkdir" should "throw an exception" in {
     val result = HdfsUtils
       .mkdir(null, "some content")
-    result.left.get shouldBe a[Throwable]
+    result.swap.toOption.get shouldBe a[Throwable]
   }
 
   "HdfsUtils.move" should "move files" in {
@@ -61,7 +61,7 @@ class HdfsUtilsSpec extends AnyFlatSpec with Matchers with BeforeAndAfter with T
       .move(hdfsEntity.fs, s"/tmp/data-highway/$time/input/dataset", s"/tmp/data-highway/$time/processed")
     val files = HdfsUtils
       .listFiles(hdfsEntity.fs, hdfsEntity.hdfsUri + s"/tmp/data-highway/$time/processed/dataset")
-    result.right.get shouldBe true
+    result.toOption.get shouldBe true
     files should contain theSameElementsAs List(
       hdfsEntity.hdfsUri + s"/tmp/data-highway/$time/processed/dataset/file.json",
       hdfsEntity.hdfsUri + s"/tmp/data-highway/$time/processed/dataset/file2.json"
@@ -70,7 +70,7 @@ class HdfsUtilsSpec extends AnyFlatSpec with Matchers with BeforeAndAfter with T
 
   "HdfsUtils.move" should "throw an exception" in {
     val result = HdfsUtils.move(null, "", "")
-    result.left.get shouldBe a[Throwable]
+    result.swap.toOption.get shouldBe a[Throwable]
   }
 
   "HdfsUtils.cleanup" should "cleanup a folder" in {
@@ -91,13 +91,13 @@ class HdfsUtilsSpec extends AnyFlatSpec with Matchers with BeforeAndAfter with T
       HdfsUtils.cleanup(hdfsEntity.fs, hdfsEntity.hdfsUri + s"/tmp/data-highway/$time/input")
     val files = HdfsUtils
       .listFiles(hdfsEntity.fs, hdfsEntity.hdfsUri + s"/tmp/data-highway/$time/input")
-    result.right.get shouldBe true
+    result.toOption.get shouldBe true
     files shouldBe List()
   }
 
   "HdfsUtils.cleanup" should "throw an exception" in {
     val result = HdfsUtils.cleanup(null, "")
-    result.left.get shouldBe a[Throwable]
+    result.swap.toOption.get shouldBe a[Throwable]
   }
 
   "HdfsUtils.listFolders" should "list sub-folders inside parent folder" in {
@@ -115,7 +115,7 @@ class HdfsUtilsSpec extends AnyFlatSpec with Matchers with BeforeAndAfter with T
 
     val result = HdfsUtils
       .listFolders(hdfsEntity.fs, hdfsEntity.hdfsUri + s"/tmp/data-highway/$time")
-    result.right.get should contain theSameElementsAs List(
+    result.toOption.get should contain theSameElementsAs List(
       hdfsEntity.hdfsUri + s"/tmp/data-highway/$time/input",
       hdfsEntity.hdfsUri + s"/tmp/data-highway/$time/processed",
       hdfsEntity.hdfsUri + s"/tmp/data-highway/$time/output",
@@ -126,7 +126,7 @@ class HdfsUtilsSpec extends AnyFlatSpec with Matchers with BeforeAndAfter with T
 
   "HdfsUtils.listFolders" should "throw an exception" in {
     val result = HdfsUtils.listFolders(null, "")
-    result.left.get shouldBe a[Throwable]
+    result.swap.toOption.get shouldBe a[Throwable]
   }
 
   "HdfsUtils.listFiles" should "list files inside a folder" in {
@@ -172,7 +172,7 @@ class HdfsUtilsSpec extends AnyFlatSpec with Matchers with BeforeAndAfter with T
         hdfsEntity.hdfsUri + s"/tmp/data-highway/$time/input/dataset",
         hdfsEntity.hdfsUri + s"/tmp/data-highway/$time"
       )
-    result.right.get should contain theSameElementsAs List(
+    result.toOption.get should contain theSameElementsAs List(
       hdfsEntity.hdfsUri + s"/tmp/data-highway/$time/processed/dataset/file.json",
       hdfsEntity.hdfsUri + s"/tmp/data-highway/$time/processed/dataset/file2.json"
     )
@@ -187,7 +187,7 @@ class HdfsUtilsSpec extends AnyFlatSpec with Matchers with BeforeAndAfter with T
 
   "HdfsUtils.movePathContent" should "throw an exception" in {
     val result = HdfsUtils.movePathContent(null, "", "")
-    result.left.get shouldBe a[Throwable]
+    result.swap.toOption.get shouldBe a[Throwable]
   }
 
   "HdfsUtils.getPathWithoutUriPrefix" should "get the path without the URI prefix 'hdfs://host:port'" in {
@@ -223,7 +223,7 @@ class HdfsUtilsSpec extends AnyFlatSpec with Matchers with BeforeAndAfter with T
     )
     val result = HdfsUtils
       .filterNonEmptyFolders(hdfsEntity.fs, folders)
-    result.right.get should contain theSameElementsAs List(
+    result.toOption.get should contain theSameElementsAs List(
       hdfsEntity.hdfsUri + s"/tmp/data-highway/$time/input/dataset1",
       hdfsEntity.hdfsUri + s"/tmp/data-highway/$time/input/dataset2"
     )
@@ -231,7 +231,7 @@ class HdfsUtilsSpec extends AnyFlatSpec with Matchers with BeforeAndAfter with T
 
   "HdfsUtils.filterNonEmptyFolders" should "throw an exception" in {
     val result = HdfsUtils.filterNonEmptyFolders(null, List(""))
-    result.left.get shouldBe a[Throwable]
+    result.swap.toOption.get shouldBe a[Throwable]
   }
 
   "HdfsUtils.listFilesRecursively" should "list files recursively from a path" in {

@@ -39,7 +39,7 @@ class KafkaSinkSpec
       )
       out.close()
       withRunningKafkaOnFoundPort(userDefinedConfig) { implicit actualConfig =>
-        import scala.collection.JavaConverters.mapAsJavaMapConverter
+        import scala.jdk.CollectionConverters.*
         val port = actualConfig.kafkaPort
         val map: Map[String, AnyRef] = Map[String, String](
           ProducerConfig.BOOTSTRAP_SERVERS_CONFIG -> s"localhost:$port",
@@ -73,7 +73,7 @@ class KafkaSinkSpec
     "throw an exception" in {
       val userDefinedConfig = EmbeddedKafkaConfig(kafkaPort = 0, zooKeeperPort = 0)
       withRunningKafkaOnFoundPort(userDefinedConfig) { implicit actualConfig =>
-        import scala.collection.JavaConverters.mapAsJavaMapConverter
+        import scala.jdk.CollectionConverters.*
         val port = actualConfig.kafkaPort
         val map: Map[String, AnyRef] = Map[String, String](
           ProducerConfig.BOOTSTRAP_SERVERS_CONFIG -> s"localhost:$port",
@@ -92,7 +92,7 @@ class KafkaSinkSpec
           producer
         )
 
-        result.left.get shouldBe a[Throwable]
+        result.swap.toOption.get shouldBe a[Throwable]
       }
     }
     EmbeddedKafka.stop()
@@ -116,7 +116,7 @@ class KafkaSinkSpec
       val userDefinedConfig = EmbeddedKafkaConfig(kafkaPort = 0, zooKeeperPort = 0)
       withRunningKafkaOnFoundPort(userDefinedConfig) { implicit actualConfig =>
         val result = KafkaSink.runStream("", "", "", "", Earliest)
-        result.left.get shouldBe a[Throwable]
+        result.swap.toOption.get shouldBe a[Throwable]
       }
     }
     EmbeddedKafka.stop()

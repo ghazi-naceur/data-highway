@@ -2,9 +2,9 @@ package gn.oss.data.highway.configs
 
 import org.apache.hadoop.conf.Configuration
 import org.apache.hadoop.fs.FileSystem
-import pureconfig.generic.auto._
+import pureconfig.ConfigReader
 
-case class HadoopConfigs(host: String, port: String)
+case class HadoopConfigs(host: String, port: String) derives ConfigReader
 
 trait HdfsUtils {
   val hadoopConf: HadoopConfigs = ConfigLoader().loadConfigs[HadoopConfigs]("hadoop")
