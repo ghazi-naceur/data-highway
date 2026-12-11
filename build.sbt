@@ -1,6 +1,6 @@
 name := "data-highway"
 
-version := "0.6-rc"
+version := "0.7" // 0.7: new REST JSON format (see README "Request format")
 
 // Spark 4 runs on Java 17 or 21 (.sdkmanrc pins 21, the version CI uses).
 // Fail at load with a clear message instead of an obscure Spark or sbt error later.
@@ -85,6 +85,7 @@ libraryDependencies ++= Seq(
   "org.http4s" %% "http4s-blaze-client" % http4sVersion,
   "org.http4s" %% "http4s-circe" % http4sVersion,
   "io.circe" %% "circe-generic" % circeVersion,
+  "io.circe" %% "circe-parser" % circeVersion % Test,
   "io.monix" %% "monix" % monixVersion,
   "com.sksamuel.elastic4s" %% "elastic4s-client-esjava" % elastic4sVersion,
   "org.postgresql" % "postgresql" % postgresVersion

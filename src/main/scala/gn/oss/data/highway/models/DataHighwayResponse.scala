@@ -1,7 +1,5 @@
 package gn.oss.data.highway.models
 
-import pureconfig.error.ConfigReaderFailures
-
 sealed trait DataHighwayResponse
 
 sealed trait DataHighwaySuccessResponse
@@ -24,7 +22,6 @@ object DataHighwayError {
        | - Cause: ${thr.getCause}
        | - Stacktrace: ${thr.getStackTrace.toList.mkString("\n")}
        |""".stripMargin
-  def prettyErrors(errors: ConfigReaderFailures): String = errors.toList.mkString("\n")
 }
 
 sealed trait DataHighwayRuntimeException extends DataHighwayErrorResponse

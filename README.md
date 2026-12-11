@@ -33,12 +33,8 @@ In short, **Data Highway** supports the following data flow :
     * [1- Run data-highway jar](#1--run-data-highway-jar)
     * [2- Run data-highway Docker Image](#2--run-data-highway-docker-image)
 * [B- Routes](#B--routes)
-    * [1- Query structure](#1--query-structure)
-    * [2- Notes about data types](#2--notes-about-data-types)
-      * [a- Note about CSV](#a--note-about-csv)
-      * [b- Note about XML](#b--note-about-xml)
-      * [c- Note about Parquet](#c--note-about-parquet)
-      * [d- Note about ORC](#d--note-about-orc)
+    * [1- Request format](#1--request-format)
+    * [2- Responses](#2--responses)
 * [C- Samples](#C--samples)
   * [I- File as an input](#I--file-as-an-input)
       * [1- File to File](#1--file-to-file)
@@ -117,7 +113,7 @@ In short, **Data Highway** supports the following data flow :
 
 4- Set the configurations in the **application.conf** and **logback.xml** files
   - **application.conf**:
-```json
+```hocon
 spark {
   app-name = your-app-name // The name you can give to your Spark app (you can change it as you want)
   master-url = "local[*]" // your spark app host (leave it as is)
@@ -140,6 +136,7 @@ hadoop {
 cassandra {
   host = "your-cassandra-host" // eg: "localhost"
   port = "your-cassandra-port" // eg: "9042" 
+  datacenter = "datacenter1" // the Cassandra local datacenter ("datacenter1" in a default install)
 }
 
 postgres {
@@ -212,125 +209,149 @@ You can find as well some data samples [here](https://github.com/ghazi-naceur/da
 
 # B- Routes:
 
-## 1- Query structure:
+## 1- Request format:
 
-**Data-Highway** channel is composed by types of routes :
+**Data Highway** has two endpoints, both taking a JSON body:
 
-  - **Conversion route**: It can be performed by invoking an HTTP POST request on the url `http://localhost:5555/conversion/route`, 
-    with the following HTTP body, composed by at least 2 of these 4 elements: `input`, `output`, `storage` and `save-mode`:
-  
-    - `input`: represents the input entity. It can be of type: `file`, `elasticsearch`, `cassandra` or `kafka`.
-      Each input type has its own properties.
-    - `output`:  represents the output entity. It can be of type: `file`, `elasticsearch`, `cassandra` or `kafka`.
-      Each output type has its own properties.
-    - `storage`: It represents the file system storage to be used in this route. It can `local` to represent the Local File System
-      or `hdfs` to represent the Hadoop Distributed File System. This property is optional, so it may not be present in some routes,
-      depending on the types of the `input` and `output` entities.
-    - `save-mode`: It represents the Spark Sava Mode to be used in this route. It can be `overwrite`, `append`, `error-if-exists` and 
-      `ignore`. This property is optional, so it may not be present in some routes, depending on the types of the `input` and `output`
-      entities.
-  
-  - **Admin Operation route**: It represents a non-conversion route. It can be performed by invoking the url `http://localhost:5555/conversion/query`.
-      Currently, it contains index operations that can be performed in an Elasticsearch Cluster (`index-creation`, `index-mapping` and `index-deletion`).
+- `POST http://localhost:5555/conversion/route` moves data from an `input` to an `output` (see [C- Samples](#C--samples)).
+- `POST http://localhost:5555/conversion/query` runs one admin operation on a Kafka topic or an Elasticsearch index.
 
-When dealing with the `file` input entity, **Data Highway** will move all the processed files from the `input` folder to a `processed` folder, 
-that will be created automatically in the base path of the `input` folder:
+### The one rule
+
+Every choice in a request (input and output kind, file format, compression, save mode, Kafka mode, offset, search
+query, admin operation) is written the same way:
+
+- a choice **without options** is a plain string: `"json"`, `"local"`, `"append"`, `"earliest"`;
+- a choice **with options** is an object with a single key, the choice's name, holding its options:
+  `{"csv": {"separator": ";"}}`, `{"file": {"path": "/data/input", "format": "json"}}`;
+- a choice with **a single required option** holds that option's value directly:
+  `{"spark-kafka-plugin-producer": "localhost:9092"}`, `{"index-deletion": "persons"}`. The tables below name that
+  option; writing it out (`{"spark-kafka-plugin-producer": {"brokers": "localhost:9092"}}`) also works.
+
+When all of a choice's options are optional, the bare name works too: `"csv"` is the same as `{"csv": {}}`, and
+`"parquet"` writes uncompressed Parquet. Such options are always written out: `{"parquet": {"compression": "gzip"}}`.
+Field names are in kebab-case. An unknown field, or an unknown choice, is an error rather than being ignored, so a typo
+can't go unnoticed.
+
+A complete route, reading CSV files and writing them as Parquet:
+```json
+{
+  "input": {
+    "file": {
+      "path": "/path/to/data/csv/input",
+      "format": {
+        "csv": {
+          "separator": ";"
+        }
+      }
+    }
+  },
+  "output": {
+    "file": {
+      "path": "/path/to/data/parquet/output",
+      "format": {
+        "parquet": {
+          "compression": "snappy"
+        }
+      }
+    }
+  },
+  "storage": "local",
+  "save-mode": "overwrite"
+}
+```
+
+### Route fields
+
+| Field       | Value                                                          | Needed                                                                 |
+|-------------|----------------------------------------------------------------|------------------------------------------------------------------------|
+| `input`     | an [input or output](#inputs-and-outputs)                      | always                                                                 |
+| `output`    | an [input or output](#inputs-and-outputs)                      | always                                                                 |
+| `storage`   | `"local"` (local file system) or `"hdfs"`                      | by routes that read or write files: the [samples](#C--samples) show which |
+| `save-mode` | `"overwrite"`, `"append"`, `"error-if-exists"` or `"ignore"`   | by routes that write files or database tables                          |
+
+### Inputs and outputs
+
+Each kind can be used both as an `input` and as an `output`:
+
+| Kind            | Options                                                                                                                                                                          |
+|-----------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `file`          | `path`: the folder to read from or write to. `format`: a [file format](#file-formats).                                                                                           |
+| `postgres`      | `database`, `table`                                                                                                                                                              |
+| `cassandra`     | `keyspace`, `table`                                                                                                                                                              |
+| `elasticsearch` | `index`. `search-query` (needed when reading): a [search query](#0--elasticsearch-search-queries). `bulk-enabled` (when writing): `true` or `false`, the default.                 |
+| `kafka`         | `topic`. `mode`: a [Kafka mode](#kafka-modes), needed by most Kafka routes.                                                                                                      |
+
+### File formats
+
+| Format              | Options                                                                                                         |
+|---------------------|-----------------------------------------------------------------------------------------------------------------|
+| `"json"`, `"avro"`, `"xlsx"` | none                                                                                                   |
+| `"csv"`             | `infer-schema` (default `true`), `header`: whether the first line holds the column names (default `true`), `separator` (default `","`) |
+| `"xml"`             | `root-tag`: the tag around all rows, and `row-tag`: the tag of one row. Both are required: `{"xml": {"root-tag": "persons", "row-tag": "person"}}` |
+| `"parquet"`         | `compression`: `"snappy"`, `"gzip"` or `"none"` (the default)                                                    |
+| `"orc"`             | `compression`: `"snappy"`, `"lzo"`, `"zlib"` or `"none"` (the default)                                          |
+
+Compression only applies when writing. When a `file` is the input, **Data Highway** moves every processed file from
+the `input` folder to a `processed` folder, created next to it:
 
 ```shell
 path/to/data/
         ├── input/
         ├────────dataset-1/person-1.json
         ├─────────────────/person-2.json
-        ├─────────────────/person-3.json
-        ├────────dataset-2/person-4.json
-        ├─────────────────/person-5.json
-        ├─────────────────/person-6.json
-        .............
+        ├────────dataset-2/person-3.json
         .............
         ├── processed/
         ├────────dataset-1/person-1.json
         ├─────────────────/person-2.json
-        ├─────────────────/person-3.json
-        ├────────dataset-2/person-4.json
-        ├─────────────────/person-5.json
-        ├─────────────────/person-6.json
+        ├────────dataset-2/person-3.json
 ```
 
-## 2- Notes about data types:
+### Kafka modes
 
-### a- Note about CSV:
+| Mode                                  | Used by                                         | Options                                     |
+|---------------------------------------|-------------------------------------------------|---------------------------------------------|
+| `pure-kafka-consumer`                 | a Kafka input (continuous poll)                 | `brokers`, `consumer-group`, `offset`       |
+| `pure-kafka-streams-consumer`         | a Kafka input (Kafka Streams)                   | `brokers`, `stream-app-id`, `offset`        |
+| `spark-kafka-plugin-consumer`         | a Kafka input (Spark Kafka connector)           | `brokers`, `offset`                         |
+| `pure-kafka-producer`                 | a Kafka output (Kafka producer)                 | `brokers` only: `{"pure-kafka-producer": "localhost:9092"}` |
+| `spark-kafka-plugin-producer`         | a Kafka output (Spark Kafka connector)          | `brokers` only: `{"spark-kafka-plugin-producer": "localhost:9092"}` |
+| `pure-kafka-streams-producer`         | Kafka to Kafka (Kafka Streams)                  | `brokers`, `stream-app-id`, `offset`        |
+| `spark-kafka-plugin-streams-producer` | Kafka to Kafka (Spark Kafka streaming)          | `brokers`, `offset`                         |
 
-If your input or output **File** type is **CSV**, you need to provide some additional information to ensure a successful processing
-in much secure way. You need to configure your entity as follows:
-```json
-.....
-"input": { // or "output"
-      "type": "file",
-      "data-type": {
-        "type": "csv",
-        "infer-schema": true, // infer schema when reading or writing the data as CSV. It can be "true" or "false"
-        "header": true, // Specify that the first line of the CSV file is a header. It can be "true" or "false" 
-        "separator": ";" // Specify the separator between fields in the CSV file
-      },
-      "path": "/path/to/data/csv/input"
-},
-......
-```
+`brokers` is `"host:port"`, for example `"localhost:9092"`. `offset` is `"earliest"` or `"latest"`.
 
-### b- Note about XML:
+For example: `"mode": {"pure-kafka-consumer": {"brokers": "localhost:9092", "consumer-group": "my-group", "offset": "earliest"}}`.
 
-If your input or output **File** type is **CSV**, you need to provide some additional properties:
-```json
-.........
-"output": { // or input
-  "type": "file",
-  "data-type": {
-    "type": "xml",
-    "root-tag": "persons", // The root tag for the XML file
-    "row-tag": "person" // The row tag for the XML record/row
-  },
-  "path": "/path/to/data/xml/output"
-}
-.........
-```
+### Admin operations
 
-### c- Note about Parquet:
+The body of `POST /conversion/query` is one operation:
 
-You can set **compression** for these **output** data types as follows :
-- **Parquet**: The supported compression types for parquet are **snappy** and **gzip**:
-```json
-...........
-  "output": {
-    "type": "file",
-    "data-type": {
-        "type": "parquet",
-        "compression": {  // option field
-            "type": "gzip" // supported values are: snappy' and 'gzip'
-        }
-    },
-    "path": "/path/to/parquet/output"
-  }
-..........
-```
+| Operation          | Options                                                         |
+|--------------------|-----------------------------------------------------------------|
+| `topic-creation`   | `topic`, `brokers`, `partitions`, `replication-factor`          |
+| `topic-deletion`   | `topic`, `brokers`                                              |
+| `topics-list`      | `brokers` only: `{"topics-list": "localhost:9092"}`              |
+| `index-creation`   | `index`, and optionally `mapping`                               |
+| `index-mapping`    | `index`, `mapping`                                              |
+| `index-deletion`   | `index` only: `{"index-deletion": "persons"}`                    |
 
-### d- Note about ORC:
+`mapping` is the index mapping as a JSON object, `{"properties": {...}}`. A string holding that JSON also works.
+See [Kafka Admin Operations](#6--kafka-admin-operations) and
+[Elasticsearch Admin Operations](#6--elasticsearch-admin-operations) for examples.
 
-You can set **compression** for these **output** data types as follows :
-- **ORC**: The supported compression types for orc are **snappy**, **lzo** and **zlib**:
-```json
-...........
-  "output": {
-    "type": "file",
-    "data-type": {
-        "type": "orc",
-        "compression": { // option field
-            "type": "snappy" // supported values are: snappy', 'lzo', and 'zlib'
-        }
-    },
-    "path": "/path/to/orc/output"
-  }
-..........
-```
+## 2- Responses:
+
+Every response body is JSON:
+
+| Status | When                                                              | Body                                                                                       |
+|--------|-------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| 200    | the route or operation succeeded                                  | a route: `{"input": "...", "output": "..."}`. An index operation: `{"index": "...", "description": "..."}`. A topic operation: `{"topic": "...", "description": "..."}`, or `{"topics": [...], "description": "..."}` for `topics-list`. |
+| 400    | the body isn't valid JSON, or isn't a valid request               | `{"error": "Invalid request.", "cause": "input.file.format: unknown file format 'jsn': expected one of 'avro', 'csv', 'json', 'orc', 'parquet', 'xlsx', 'xml'"}` |
+| 500    | running the route or operation failed                             | `{"error": "...", "cause": "..."}` (`cause` is left out when there is none)                 |
+
+The `cause` of a 400 starts with where the problem is in the request, such as `input.kafka.mode.pure-kafka-consumer`.
 
 # C- Samples:
 
@@ -352,28 +373,20 @@ that will be created automatically.
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": { // 1- The input section
-      "type": "file",
-      "data-type": {
-        "type": "parquet" // supported values: 'avro', 'orc'(See **Note about ORC**), 'parquet'(See **Note about Parquet**), 'xml'(See **Note about XML**), 'csv'(See **Note about CSV**), 'json' and 'xlsx'
-      },
-      "path": "/path/to/data/parquet/input"
-    },
-    "output": { // 2- The output section
-      "type": "file",
-      "data-type": {
-        "type": "avro" // supported values: 'avro', 'orc'(See **Note about ORC**), 'parquet'(See **Note about Parquet**), 'xml'(See **Note about XML**), 'csv'(See **Note about CSV**), 'json' and 'xlsx'
-      },
-      "path": "/path/to/data/avro/output"
-    },
-    "storage": { // 3- The storage section
-      "type": "local" // supported values: 'local' and 'hdfs'
-    },
-    "save-mode": { // 4- The save mode section
-      "type": "overwrite" // supported values: 'overwrite', 'append', 'error-if-exists' and 'ignore'
+  "input": {
+    "file": {
+      "path": "/path/to/data/parquet/input",
+      "format": "parquet"
     }
-  }
+  },
+  "output": {
+    "file": {
+      "path": "/path/to/data/avro/output",
+      "format": "avro"
+    }
+  },
+  "storage": "local",
+  "save-mode": "overwrite"
 }
 ```
 
@@ -388,26 +401,21 @@ You can produce data to a Kafka topic using one of these 2 modes : `Pure Kafka P
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "file",
-      "data-type": {
-        "type": "avro" // supported values: 'avro', 'orc'(See **Note about ORC**), 'parquet'(See **Note about Parquet**), 'xml'(See **Note about XML**), 'csv'(See **Note about CSV**), 'json' and 'xlsx'
-      },
-      "path": "/path/to/data/avro/input"
-    },
-    "output": {
-      "type": "kafka",
-      "topic": "your-kafka-topic",
-      "kafka-mode": {
-        "type": "pure-kafka-producer",
-        "brokers" : "broker-host:broker-port" // eg: localhost:9092
-      }
-    },
-    "storage": {
-      "type": "local" // supported values: 'local' and 'hdfs'
+  "input": {
+    "file": {
+      "path": "/path/to/data/avro/input",
+      "format": "avro"
     }
-  }
+  },
+  "output": {
+    "kafka": {
+      "topic": "your-kafka-topic",
+      "mode": {
+        "pure-kafka-producer": "broker-host:broker-port"
+      }
+    }
+  },
+  "storage": "local"
 }
 ```
 
@@ -418,26 +426,21 @@ This a one-time job.
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "file",
-      "data-type": {
-        "type": "json" // supported values: 'avro', 'orc'(See **Note about ORC**), 'parquet'(See **Note about Parquet**), 'xml'(See **Note about XML**), 'csv'(See **Note about CSV**), 'json' and 'xlsx'
-      },
-      "path": "/path/to/data/json/input"
-    },
-    "output": {
-      "type": "kafka",
-      "topic": "your-kafka-topic",
-      "kafka-mode": {
-        "type": "spark-kafka-plugin-producer",
-        "brokers" : "broker-host:broker-port" // eg: localhost:9092
-      }
-    },
-    "storage": {
-      "type": "local" // supported values: 'local' and 'hdfs'
+  "input": {
+    "file": {
+      "path": "/path/to/data/json/input",
+      "format": "json"
     }
-  }
+  },
+  "output": {
+    "kafka": {
+      "topic": "your-kafka-topic",
+      "mode": {
+        "spark-kafka-plugin-producer": "broker-host:broker-port"
+      }
+    }
+  },
+  "storage": "local"
 }
 ```
 
@@ -448,26 +451,20 @@ This a one-time job.
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "file",
-      "data-type": {
-        "type": "avro" // supported values: 'avro', 'orc'(See **Note about ORC**), 'parquet'(See **Note about Parquet**), 'xml'(See **Note about XML**), 'csv'(See **Note about CSV**), 'json' and 'xlsx'
-      },
-      "path": "/path/to/data/csv/input"
-    },
-    "output": {
-      "type": "postgres",
-      "database": "your-database",
-      "table": "your-table or your-schema.your-table" // "my_table" or "my_schema.my_table"
-    },
-    "storage": {
-      "type": "local" // supported values: 'local' and 'hdfs'
-    },
-    "save-mode": {
-      "type": "append"  // supported values: 'overwrite', 'append', 'error-if-exists' and 'ignore'
+  "input": {
+    "file": {
+      "path": "/path/to/data/csv/input",
+      "format": "avro"
     }
-  }
+  },
+  "output": {
+    "postgres": {
+      "database": "your-database",
+      "table": "your-table or your-schema.your-table"
+    }
+  },
+  "storage": "local",
+  "save-mode": "append"
 }
 ```
 
@@ -478,26 +475,20 @@ This a one-time job.
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "file",
-      "data-type": {
-        "type": "avro" // supported values: 'avro', 'orc'(See **Note about ORC**), 'parquet'(See **Note about Parquet**), 'xml'(See **Note about XML**), 'csv'(See **Note about CSV**), 'json' and 'xlsx'
-      },
-      "path": "/path/to/data/csv/input"
-    },
-    "output": {
-      "type": "cassandra",
+  "input": {
+    "file": {
+      "path": "/path/to/data/csv/input",
+      "format": "avro"
+    }
+  },
+  "output": {
+    "cassandra": {
       "keyspace": "your-keyspace",
       "table": "your-table"
-    },
-    "storage": {
-      "type": "local" // supported values: 'local' and 'hdfs'
-    },
-    "save-mode": {
-      "type": "append"  // supported values: 'overwrite', 'append', 'error-if-exists' and 'ignore'
     }
-  }
+  },
+  "storage": "local",
+  "save-mode": "append"
 }
 ```
 
@@ -508,23 +499,19 @@ This a one-time job.
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "file",
-      "data-type": {
-        "type": "json" // supported values: 'avro', 'orc'(See **Note about ORC**), 'parquet'(See **Note about Parquet**), 'xml'(See **Note about XML**), 'csv'(See **Note about CSV**), 'json' and 'xlsx'
-      },
-      "path": "/path/to/data/json/input"
-    },
-    "output": {
-      "type": "elasticsearch",
-      "index": "your-index",
-      "bulk-enabled": false // supported values: 'true' and 'false'
-    },
-    "storage": {
-      "type": "local" // supported values: 'local' and 'hdfs'
+  "input": {
+    "file": {
+      "path": "/path/to/data/json/input",
+      "format": "json"
     }
-  }
+  },
+  "output": {
+    "elasticsearch": {
+      "index": "your-index",
+      "bulk-enabled": false
+    }
+  },
+  "storage": "local"
 }
 ```
 
@@ -543,35 +530,27 @@ This is a long-running job.
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "kafka",
+  "input": {
+    "kafka": {
       "topic": "your-kafka-topic",
-      "kafka-mode" : {
-        "type" : "pure-kafka-consumer",
-        "brokers" : "your-broker-host:your-broker-port", // eg: localhost:9092
-        "consumer-group" : "your-consumer-group",
-        "offset" : {
-          "type": "earliest" // supported values: earliest, latest, none
+      "mode": {
+        "pure-kafka-consumer": {
+          "brokers": "your-broker-host:your-broker-port",
+          "consumer-group": "your-consumer-group",
+          "offset": "earliest"
         }
       }
-    },
-    "output": {
-      "type": "file",
-      "data-type": {
-        "type": "json" // supported values: 'avro', 'orc'(See **Note about ORC**), 'parquet'(See **Note about Parquet**), 'xml'(See **Note about XML**), 'csv'(See **Note about CSV**), 'json' and 'xlsx'
-      },
-      "path": "/path/to/data/json/input"
-    },
-    "storage": {
-      "type": "local" // supported values: 'local' and 'hdfs'
-    },
-    "save-mode": {
-      "type": "append" // supported values: 'overwrite', 'append', 'error-if-exists' and 'ignore'
     }
-  }
+  },
+  "output": {
+    "file": {
+      "path": "/path/to/data/json/input",
+      "format": "json"
+    }
+  },
+  "storage": "local",
+  "save-mode": "append"
 }
-
 ```
 
 #### b- Consumer with Kafka Streams to File:
@@ -581,33 +560,26 @@ This is a long-running job.
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "kafka",
+  "input": {
+    "kafka": {
       "topic": "your-kafka-topic",
-      "kafka-mode" : {
-        "type" : "pure-kafka-streams-consumer",
-        "brokers" : "your-broker-host:your-broker-port", // eg: localhost:9092
-        "stream-app-id" : "your-app-id",
-        "offset" : {
-          "type": "earliest" // supported values: earliest, latest, none
+      "mode": {
+        "pure-kafka-streams-consumer": {
+          "brokers": "your-broker-host:your-broker-port",
+          "stream-app-id": "your-app-id",
+          "offset": "earliest"
         }
       }
-    },
-    "output": {
-      "type": "file",
-      "data-type": {
-        "type": "parquet" // supported values: 'avro', 'orc'(See **Note about ORC**), 'parquet'(See **Note about Parquet**), 'xml'(See **Note about XML**), 'csv'(See **Note about CSV**), 'json' and 'xlsx'
-      },
-      "path": "/path/to/data/parquet/input"
-    },
-    "storage": {
-      "type": "local" // supported values: 'local' and 'hdfs'
-    },
-    "save-mode": {
-      "type": "append" // supported values: 'overwrite', 'append', 'error-if-exists' and 'ignore'
     }
-  }
+  },
+  "output": {
+    "file": {
+      "path": "/path/to/data/parquet/input",
+      "format": "parquet"
+    }
+  },
+  "storage": "local",
+  "save-mode": "append"
 }
 ```
 
@@ -618,32 +590,25 @@ This is a one-time job.
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "kafka",
+  "input": {
+    "kafka": {
       "topic": "your-kafka-topic",
-      "kafka-mode" : {
-        "type" : "spark-kafka-plugin-consumer",
-        "brokers" : "your-broker-host:your-broker-port", // eg: localhost:9092
-        "offset" : {
-          "type": "earliest" // supported values: earliest, latest, none
+      "mode": {
+        "spark-kafka-plugin-consumer": {
+          "brokers": "your-broker-host:your-broker-port",
+          "offset": "earliest"
         }
       }
-    },
-    "output": {
-      "type": "file",
-      "data-type": {
-        "type": "avro" // supported values: 'avro', 'orc'(See **Note about ORC**), 'parquet'(See **Note about Parquet**), 'xml'(See **Note about XML**), 'csv'(See **Note about CSV**), 'json' and 'xlsx'
-      },
-      "path": "/path/to/data/avro/input"
-    },
-    "storage": {
-      "type": "local" // supported values: 'local' and 'hdfs'
-    },
-    "save-mode": {
-      "type": "append" // supported values: 'overwrite', 'append', 'error-if-exists' and 'ignore'
     }
-  }
+  },
+  "output": {
+    "file": {
+      "path": "/path/to/data/avro/input",
+      "format": "avro"
+    }
+  },
+  "storage": "local",
+  "save-mode": "append"
 }
 ```
 
@@ -658,21 +623,20 @@ This is a long-running job.
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "kafka",
+  "input": {
+    "kafka": {
       "topic": "your-input-kafka-topic",
-      "kafka-mode": {
-        "type": "pure-kafka-streams-producer",
-        "brokers" : "your-broker-host:your-broker-port", // eg: localhost:9092
-        "stream-app-id" : "your-stream-app-id",
-        "offset" : {
-          "type": "earliest" // supported values: earliest, latest, none
+      "mode": {
+        "pure-kafka-streams-producer": {
+          "brokers": "your-broker-host:your-broker-port",
+          "stream-app-id": "your-stream-app-id",
+          "offset": "earliest"
         }
       }
-    },
-    "output": {
-      "type": "kafka",
+    }
+  },
+  "output": {
+    "kafka": {
       "topic": "your-output-kafka-topic"
     }
   }
@@ -686,25 +650,23 @@ This is a long-running job.
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "kafka",
+  "input": {
+    "kafka": {
       "topic": "your-input-kafka-topic",
-      "kafka-mode" : {
-        "type" : "spark-kafka-plugin-streams-producer",
-        "brokers" : "your-broker-host:your-broker-port", // eg: localhost:9092
-        "offset" : {
-          "type": "earliest" // supported values: earliest, latest, none
+      "mode": {
+        "spark-kafka-plugin-streams-producer": {
+          "brokers": "your-broker-host:your-broker-port",
+          "offset": "earliest"
         }
       }
-    },
-    "output": {
-      "type": "kafka",
+    }
+  },
+  "output": {
+    "kafka": {
       "topic": "your-output-kafka-topic"
     }
   }
 }
-
 ```
 
 ### 3- Kafka to Postgres:
@@ -720,28 +682,25 @@ This is a long-running job.
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "kafka",
+  "input": {
+    "kafka": {
       "topic": "your-kafka-topic",
-      "kafka-mode" : {
-        "type" : "pure-kafka-consumer",
-        "brokers" : "your-broker-host:your-broker-port", // eg: localhost:9092
-        "consumer-group" : "your-consumer-group",
-        "offset" : {
-          "type": "earliest" // supported values: earliest, latest, none
+      "mode": {
+        "pure-kafka-consumer": {
+          "brokers": "your-broker-host:your-broker-port",
+          "consumer-group": "your-consumer-group",
+          "offset": "earliest"
         }
       }
-    },
-    "output": {
-      "type": "postgres",
-      "database": "your-database",
-      "table": "your-table or your-schema.your-table" // "my_table" or "my_schema.my_table"
-    },
-    "save-mode": {
-      "type": "append" // supported values: 'overwrite', 'append', 'error-if-exists' and 'ignore'
     }
-  }
+  },
+  "output": {
+    "postgres": {
+      "database": "your-database",
+      "table": "your-table or your-schema.your-table"
+    }
+  },
+  "save-mode": "append"
 }
 ```
 
@@ -752,28 +711,25 @@ This is a long-running job.
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "kafka",
+  "input": {
+    "kafka": {
       "topic": "your-kafka-topic",
-      "kafka-mode" : {
-        "type" : "pure-kafka-streams-consumer",
-        "brokers" : "your-broker-host:your-broker-port", // eg: localhost:9092
-        "stream-app-id" : "your-stream-app-id",
-        "offset" : {
-          "type": "earliest" // supported values: earliest, latest, none
+      "mode": {
+        "pure-kafka-streams-consumer": {
+          "brokers": "your-broker-host:your-broker-port",
+          "stream-app-id": "your-stream-app-id",
+          "offset": "earliest"
         }
       }
-    },
-    "output": {
-      "type": "postgres",
-      "database": "your-database",
-      "table": "your-table or your-schema.your-table" // "my_table" or "my_schema.my_table"
-    },
-    "save-mode": {
-      "type": "append" // supported values: 'overwrite', 'append', 'error-if-exists' and 'ignore'
     }
-  }
+  },
+  "output": {
+    "postgres": {
+      "database": "your-database",
+      "table": "your-table or your-schema.your-table"
+    }
+  },
+  "save-mode": "append"
 }
 ```
 
@@ -784,27 +740,24 @@ This is a one-time job.
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "kafka",
+  "input": {
+    "kafka": {
       "topic": "your-kafka-topic",
-      "kafka-mode" : {
-        "type" : "spark-kafka-plugin-consumer",
-        "brokers" : "your-broker-host:your-broker-port", // eg: localhost:9092
-        "offset" : {
-          "type": "earliest" // supported values: earliest, latest, none
+      "mode": {
+        "spark-kafka-plugin-consumer": {
+          "brokers": "your-broker-host:your-broker-port",
+          "offset": "earliest"
         }
       }
-    },
-    "output": {
-      "type": "postgres",
-      "database": "your-database",
-      "table": "your-table or your-schema.your-table" // "my_table" or "my_schema.my_table"
-    },
-    "save-mode": {
-      "type": "append" // supported values: 'overwrite', 'append', 'error-if-exists' and 'ignore'
     }
-  }
+  },
+  "output": {
+    "postgres": {
+      "database": "your-database",
+      "table": "your-table or your-schema.your-table"
+    }
+  },
+  "save-mode": "append"
 }
 ```
 
@@ -821,28 +774,25 @@ This is a long-running job.
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "kafka",
+  "input": {
+    "kafka": {
       "topic": "your-kafka-topic",
-      "kafka-mode" : {
-        "type" : "pure-kafka-consumer",
-        "brokers" : "your-broker-host:your-broker-port", // eg: localhost:9092
-        "consumer-group" : "your-consumer-group",
-        "offset" : {
-          "type": "earliest" // supported values: earliest, latest, none
+      "mode": {
+        "pure-kafka-consumer": {
+          "brokers": "your-broker-host:your-broker-port",
+          "consumer-group": "your-consumer-group",
+          "offset": "earliest"
         }
       }
-    },
-    "output": {
-      "type": "cassandra",
+    }
+  },
+  "output": {
+    "cassandra": {
       "keyspace": "your-keyspace",
       "table": "your-table"
-    },
-    "save-mode": {
-      "type": "append" // supported values: 'overwrite', 'append', 'error-if-exists' and 'ignore'
     }
-  }
+  },
+  "save-mode": "append"
 }
 ```
 
@@ -853,28 +803,25 @@ This is a long-running job.
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "kafka",
+  "input": {
+    "kafka": {
       "topic": "your-kafka-topic",
-      "kafka-mode" : {
-        "type" : "pure-kafka-streams-consumer",
-        "brokers" : "your-broker-host:your-broker-port", // eg: localhost:9092
-        "stream-app-id" : "your-stream-app-id",
-        "offset" : {
-          "type": "earliest" // supported values: earliest, latest, none
+      "mode": {
+        "pure-kafka-streams-consumer": {
+          "brokers": "your-broker-host:your-broker-port",
+          "stream-app-id": "your-stream-app-id",
+          "offset": "earliest"
         }
       }
-    },
-    "output": {
-      "type": "cassandra",
+    }
+  },
+  "output": {
+    "cassandra": {
       "keyspace": "your-keyspace",
       "table": "your-table"
-    },
-    "save-mode": {
-      "type": "append" // supported values: 'overwrite', 'append', 'error-if-exists' and 'ignore'
     }
-  }
+  },
+  "save-mode": "append"
 }
 ```
 
@@ -885,27 +832,24 @@ This is a one-time job.
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "kafka",
+  "input": {
+    "kafka": {
       "topic": "your-kafka-topic",
-      "kafka-mode" : {
-        "type" : "spark-kafka-plugin-consumer",
-        "brokers" : "your-broker-host:your-broker-port", // eg: localhost:9092
-        "offset" : {
-          "type": "earliest" // supported values: earliest, latest, none
+      "mode": {
+        "spark-kafka-plugin-consumer": {
+          "brokers": "your-broker-host:your-broker-port",
+          "offset": "earliest"
         }
       }
-    },
-    "output": {
-      "type": "cassandra",
+    }
+  },
+  "output": {
+    "cassandra": {
       "keyspace": "your-keyspace",
       "table": "your-table"
-    },
-    "save-mode": {
-      "type": "append" // supported values: 'overwrite', 'append', 'error-if-exists' and 'ignore'
     }
-  }
+  },
+  "save-mode": "append"
 }
 ```
 
@@ -922,23 +866,22 @@ This is a long-running job.
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "kafka",
+  "input": {
+    "kafka": {
       "topic": "your-kafka-topic",
-      "kafka-mode" : {
-        "type" : "pure-kafka-consumer",
-        "brokers" : "your-broker-host:your-broker-port", // eg: localhost:9092
-        "consumer-group" : "your-consumer-group",
-        "offset" : {
-          "type": "earliest" // supported values: earliest, latest, none
+      "mode": {
+        "pure-kafka-consumer": {
+          "brokers": "your-broker-host:your-broker-port",
+          "consumer-group": "your-consumer-group",
+          "offset": "earliest"
         }
       }
-    },
-    "output": {
-      "type": "elasticsearch",
+    }
+  },
+  "output": {
+    "elasticsearch": {
       "index": "your-elasticsearch-index",
-      "bulk-enabled": false // supported values: 'false' and 'true'
+      "bulk-enabled": false
     }
   }
 }
@@ -951,23 +894,22 @@ This is a long-running job.
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "kafka",
+  "input": {
+    "kafka": {
       "topic": "your-kafka-topic",
-      "kafka-mode" : {
-        "type" : "pure-kafka-streams-consumer",
-        "brokers" : "your-broker-host:your-broker-port", // eg: localhost:9092
-        "stream-app-id" : "your-stream-app-id",
-        "offset" : {
-          "type": "earliest" // supported values: earliest, latest, none
+      "mode": {
+        "pure-kafka-streams-consumer": {
+          "brokers": "your-broker-host:your-broker-port",
+          "stream-app-id": "your-stream-app-id",
+          "offset": "earliest"
         }
       }
-    },
-    "output": {
-      "type": "elasticsearch",
+    }
+  },
+  "output": {
+    "elasticsearch": {
       "index": "your-elasticsearch-index",
-      "bulk-enabled": false // supported values: 'false' and 'true'
+      "bulk-enabled": false
     }
   }
 }
@@ -980,22 +922,21 @@ This is a one-time job.
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "kafka",
+  "input": {
+    "kafka": {
       "topic": "your-kafka-topic",
-      "kafka-mode" : {
-        "type" : "spark-kafka-plugin-consumer",
-        "brokers" : "your-broker-host:your-broker-port", // eg: localhost:9092
-        "offset" : {
-          "type": "earliest" // supported values: earliest, latest, none
+      "mode": {
+        "spark-kafka-plugin-consumer": {
+          "brokers": "your-broker-host:your-broker-port",
+          "offset": "earliest"
         }
       }
-    },
-    "output": {
-      "type": "elasticsearch",
+    }
+  },
+  "output": {
+    "elasticsearch": {
       "index": "your-elasticsearch-index",
-      "bulk-enabled": false // supported values: 'false' and 'true'
+      "bulk-enabled": false
     }
   }
 }
@@ -1008,15 +949,11 @@ This is a one-time job.
 `POST http://localhost:5555/conversion/query`
 ```json
 {
-  "query": {
-    "type": "kafka-ops",
-    "operation": {
-      "type": "topic-creation",
-      "topic-name": "the-topic-name",
-      "broker-hosts": "broker-host:broker-port", // eg: localhost:9092
-      "partitions": nb-of-partitions,
-      "replication-factor": replication-factor
-    }
+  "topic-creation": {
+    "topic": "the-topic-name",
+    "brokers": "broker-host:broker-port",
+    "partitions": 3,
+    "replication-factor": 1
   }
 }
 ```
@@ -1026,13 +963,9 @@ This is a one-time job.
 `POST http://localhost:5555/conversion/query`
 ```json
 {
-  "route": {
-    "type": "kafka-ops",
-    "operation": {
-      "type": "topic-deletion",
-      "topic-name": "the-topic-name",
-      "broker-hosts": "broker-host:broker-port" // eg: localhost:9092
-    }
+  "topic-deletion": {
+    "topic": "the-topic-name",
+    "brokers": "broker-host:broker-port"
   }
 }
 ```
@@ -1042,13 +975,7 @@ This is a one-time job.
 `POST http://localhost:5555/conversion/query`
 ```json
 {
-  "route": {
-    "type": "kafka-ops",
-    "operation": {
-      "type": "topics-list",
-      "broker-hosts": "broker-host:broker-port" // eg: localhost:9092
-    }
-  }
+  "topics-list": "broker-host:broker-port"
 }
 ```
 
@@ -1061,23 +988,19 @@ This is a one-time job.
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "postgres",
+  "input": {
+    "postgres": {
       "database": "your-database",
-      "table": "your-table or your-schema.your-table" // "my_table" or "my_schema.my_table"
-    },
-    "output": {
-      "type": "file",
-      "data-type": {
-        "type": "json" // supported values: 'avro', 'orc'(See **Note about ORC**), 'parquet'(See **Note about Parquet**), 'xml'(See **Note about XML**), 'csv'(See **Note about CSV**), 'json' and 'xlsx'
-      },
-      "path": "/path/to/data/json/output"
-    },
-    "save-mode": {
-      "type": "append" // supported values: 'overwrite', 'append', 'error-if-exists' and 'ignore'
+      "table": "your-table or your-schema.your-table"
     }
-  }
+  },
+  "output": {
+    "file": {
+      "path": "/path/to/data/json/output",
+      "format": "json"
+    }
+  },
+  "save-mode": "append"
 }
 ```
 
@@ -1092,18 +1015,17 @@ This is a one-time job.
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "postgres",
+  "input": {
+    "postgres": {
       "database": "your-database",
-      "table": "your-table or your-schema.your-table" // "my_table" or "my_schema.my_table"
-    },
-    "output": {
-      "type": "kafka",
+      "table": "your-table or your-schema.your-table"
+    }
+  },
+  "output": {
+    "kafka": {
       "topic": "your-output-kafka-topic",
-      "kafka-mode": {
-        "type": "pure-kafka-producer",
-        "brokers" : "your-broker-host:your-broker-port" // eg: localhost:9092
+      "mode": {
+        "pure-kafka-producer": "your-broker-host:your-broker-port"
       }
     }
   }
@@ -1117,18 +1039,17 @@ This is a one-time job.
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "postgres",
+  "input": {
+    "postgres": {
       "database": "your-database",
-      "table": "your-table or your-schema.your-table" // "my_table" or "my_schema.my_table"
-    },
-    "output": {
-      "type": "kafka",
+      "table": "your-table or your-schema.your-table"
+    }
+  },
+  "output": {
+    "kafka": {
       "topic": "your-output-kafka-topic",
-      "kafka-mode": {
-        "type": "spark-kafka-plugin-producer",
-        "brokers" : "your-broker-host:your-broker-port" // eg: localhost:9092
+      "mode": {
+        "spark-kafka-plugin-producer": "your-broker-host:your-broker-port"
       }
     }
   }
@@ -1142,21 +1063,19 @@ This is a one-time job.
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "postgres",
+  "input": {
+    "postgres": {
       "database": "your-database",
-      "table": "your-table or your-schema.your-table" // "my_table" or "my_schema.my_table"
-    },
-    "output": {
-      "type": "postgres",
-      "database": "your-database",
-      "table": "your-table or your-schema.your-table" // "my_table" or "my_schema.my_table"
-    },
-    "save-mode": {
-      "type": "append" // supported values: 'overwrite', 'append', 'error-if-exists' and 'ignore'
+      "table": "your-table or your-schema.your-table"
     }
-  }
+  },
+  "output": {
+    "postgres": {
+      "database": "your-database",
+      "table": "your-table or your-schema.your-table"
+    }
+  },
+  "save-mode": "append"
 }
 ```
 
@@ -1167,21 +1086,19 @@ This is a one-time job.
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "postgres",
+  "input": {
+    "postgres": {
       "database": "your-database",
-      "table": "your-table or your-schema.your-table" // "my_table" or "my_schema.my_table"
-    },
-    "output": {
-      "type": "cassandra",
+      "table": "your-table or your-schema.your-table"
+    }
+  },
+  "output": {
+    "cassandra": {
       "keyspace": "your-output-keyspace",
       "table": "your-output-table"
-    },
-    "save-mode": {
-      "type": "append" // supported values: 'overwrite', 'append', 'error-if-exists' and 'ignore'
     }
-  }
+  },
+  "save-mode": "append"
 }
 ```
 
@@ -1192,16 +1109,16 @@ This is a one-time job.
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "postgres",
+  "input": {
+    "postgres": {
       "database": "your-database",
-      "table": "your-table or your-schema.your-table" // "my_table" or "my_schema.my_table"
-    },
-    "output": {
-      "type": "elasticsearch",
+      "table": "your-table or your-schema.your-table"
+    }
+  },
+  "output": {
+    "elasticsearch": {
       "index": "your-elasticsearch-index",
-      "bulk-enabled": false // supported values: 'false' and 'true'
+      "bulk-enabled": false
     }
   }
 }
@@ -1216,23 +1133,19 @@ This is a one-time job.
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "cassandra",
+  "input": {
+    "cassandra": {
       "keyspace": "your-keyspace",
       "table": "your-table"
-    },
-    "output": {
-      "type": "file",
-      "data-type": {
-        "type": "json" // supported values: 'avro', 'orc'(See **Note about ORC**), 'parquet'(See **Note about Parquet**), 'xml'(See **Note about XML**), 'csv'(See **Note about CSV**), 'json' and 'xlsx'
-      },
-      "path": "/path/to/data/json/output"
-    },
-    "save-mode": {
-      "type": "append" // supported values: 'overwrite', 'append', 'error-if-exists' and 'ignore'
     }
-  }
+  },
+  "output": {
+    "file": {
+      "path": "/path/to/data/json/output",
+      "format": "json"
+    }
+  },
+  "save-mode": "append"
 }
 ```
 
@@ -1247,18 +1160,17 @@ This is a one-time job.
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "cassandra",
+  "input": {
+    "cassandra": {
       "keyspace": "your-keyspace",
       "table": "your-table"
-    },
-    "output": {
-      "type": "kafka",
+    }
+  },
+  "output": {
+    "kafka": {
       "topic": "your-output-kafka-topic",
-      "kafka-mode": {
-        "type": "pure-kafka-producer",
-        "brokers" : "your-broker-host:your-broker-port" // eg: localhost:9092
+      "mode": {
+        "pure-kafka-producer": "your-broker-host:your-broker-port"
       }
     }
   }
@@ -1272,18 +1184,17 @@ This is a one-time job.
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "cassandra",
+  "input": {
+    "cassandra": {
       "keyspace": "your-keyspace",
       "table": "your-table"
-    },
-    "output": {
-      "type": "kafka",
+    }
+  },
+  "output": {
+    "kafka": {
       "topic": "your-output-kafka-topic",
-      "kafka-mode": {
-        "type": "spark-kafka-plugin-producer",
-        "brokers" : "your-broker-host:your-broker-port" // eg: localhost:9092
+      "mode": {
+        "spark-kafka-plugin-producer": "your-broker-host:your-broker-port"
       }
     }
   }
@@ -1297,21 +1208,19 @@ This is a one-time job.
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "cassandra",
+  "input": {
+    "cassandra": {
       "keyspace": "your-input-keyspace",
       "table": "your-input-table"
-    },
-    "output": {
-      "type": "postgres",
-      "database": "your-database",
-      "table": "your-table or your-schema.your-table" // "my_table" or "my_schema.my_table"
-    },
-    "save-mode": {
-      "type": "append" // supported values: 'overwrite', 'append', 'error-if-exists' and 'ignore'
     }
-  }
+  },
+  "output": {
+    "postgres": {
+      "database": "your-database",
+      "table": "your-table or your-schema.your-table"
+    }
+  },
+  "save-mode": "append"
 }
 ```
 
@@ -1322,21 +1231,19 @@ This is a one-time job.
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "cassandra",
+  "input": {
+    "cassandra": {
       "keyspace": "your-input-keyspace",
       "table": "your-input-table"
-    },
-    "output": {
-      "type": "cassandra",
+    }
+  },
+  "output": {
+    "cassandra": {
       "keyspace": "your-output-keyspace",
       "table": "your-output-table"
-    },
-    "save-mode": {
-      "type": "append" // supported values: 'overwrite', 'append', 'error-if-exists' and 'ignore'
     }
-  }
+  },
+  "save-mode": "append"
 }
 ```
 
@@ -1347,16 +1254,16 @@ This is a one-time job.
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "cassandra",
+  "input": {
+    "cassandra": {
       "keyspace": "your-keyspace",
       "table": "your-table"
-    },
-    "output": {
-      "type": "elasticsearch",
+    }
+  },
+  "output": {
+    "elasticsearch": {
       "index": "your-elasticsearch-index",
-      "bulk-enabled": false // supported values: 'false' and 'true'
+      "bulk-enabled": false
     }
   }
 }
@@ -1366,260 +1273,236 @@ This is a one-time job.
 
 ### 0- Elasticsearch Search Queries:
 
-The Elasticsearch input section contain a `search-query` property that helps to filter the desired data to be sent to your output 
-destination (File -with 5 supported data types-, Kafka, Cassandra or Elasticsearch). **Data Highway** provides 16 search queries :
+When Elasticsearch is the input, its `search-query` selects the documents to send to the output. It follows the
+[one rule](#the-one-rule): `"match-all"` has no options, every other query is an object named after the query,
+holding its options, or its value directly when it has a single option.
+For example, in an input:
 
+```json
+{
+  "elasticsearch": {
+    "index": "persons",
+    "search-query": {
+      "match": {
+        "field": "gender",
+        "value": "female"
+      }
+    }
+  }
+}
+```
 
-**"search-query"** : Could be a :
+**Data Highway** supports these 17 search queries:
 
-a- "match-all-query" :
+a- `match-all`: Every document.
 ```json
-...
-    "search-query": {
-          "type": "match-all-query"
-    }
-...
+"match-all"
 ```
-b- "match-query" :
-```json
-...
-    "search-query": {
-        "type": "match-query",
-        "field": {
-            "name": "field_name",
-            "value": "field_value"
-        }
-    }
-...
-```
-c- "multi-match-query" :
-```json
-...
-    "search-query": {
-        "type": "multi-match-query",
-        "values": ["value-1", "value-2", "value-n"]
-    }
-...
-```
-d- "term-query" :
-```json
-...
-    "search-query": {
-        "type": "term-query",
-        "field": {
-            "name": "field_name",
-            "value": "field_value"
-        }
-    }
-...
-```
-e- "terms-query" :
-```json
-...
-    "search-query": {
-        "type": "terms-query",
-        "field": {
-            "name": "field_name",
-            "values": ["value-1", "value-2", "value-n"]
-        }
-    }
-...
-```
-f- "common-terms-query" :
-```json
-...
-    "search-query": {
-        "type": "common-terms-query",
-        "field": {
-            "name": "field_name",
-            "value": "field_value"
-        }
-    }
-...
-```
-g- "query-string-query" :
-```json
-...
-    "search-query": {
-        "type": "query-string-query",
-        "query": "string-format elastic query"
-    }
-...
-```
-**"query"** should contain an elasticsearch string query such as for example, **"query"**: "(value-1) OR (value-2)"
 
-h- "simple-string-query" :
+b- `match`: Documents whose `field` matches the analyzed `value`.
 ```json
-...
-    "search-query": {
-        "type": "simple-string-query",
-        "query": "string-format elastic query"
-    }
-...
+{
+  "match": {
+    "field": "field_name",
+    "value": "field_value"
+  }
+}
 ```
-**"query"** should contain an elasticsearch string query such as for example, **"query"**: "(value-1) OR (value-2)"
 
-i- "prefix-query" :
+c- `multi-match`: Documents matching any of the given values, in any field.
 ```json
-...
-    "search-query": {
-        "type": "prefix-query",
-        "prefix": {
-            "field-name": "field_name",
-            "value": "prefix_value"
-        }
-    }
-...
+{
+  "multi-match": [
+    "value-1",
+    "value-2",
+    "value-n"
+  ]
+}
 ```
-j- "more-like-this-query" :
-```json
-...
-    "search-query": {
-        "type": "more-like-this-query",
-        "like-fields": {
-            "fields": ["field-1", "field-2", "field-n"],
-            "like-texts": ["value-1", "value-2", "value-n"]
-        }
-    }
-...
-```
-k- "range-query" :
-```json
-...
-    "search-query": {
-        "type": "range-query",
-        "range-field": {
-            "range-type": {
-                "type": "range-type"
-            },
-            "name": "field-name",
-            "lte": "lower than or equal value",
-            "gte": "greater than or equal value"
-        }
-    }
-...
-```
-**"range-type"** could have values like : **string-range**, **integer-range**, **long-range** or **float-range**.
 
-**"lte"** and **"gte"** are optional fields.
+d- `term`: Documents whose `field` holds exactly `value`.
+```json
+{
+  "term": {
+    "field": "field_name",
+    "value": "field_value"
+  }
+}
+```
 
-l- "exists-query" :
+e- `terms`: Documents whose `field` holds exactly one of the `values`.
 ```json
-...
-    "search-query": {
-        "type": "exists-query",
-        "field-name": "field-name"
-    }
-...
+{
+  "terms": {
+    "field": "field_name",
+    "values": [
+      "value-1",
+      "value-2",
+      "value-n"
+    ]
+  }
+}
 ```
-m- "wildcard-query" :
-```json
-...
-    "search-query": {
-        "type": "wildcard-query",
-        "field": {
-            "name": "field_name",
-            "value": "wildcard_value"
-        }
-    }
-...
-```
-n- "regex-query" :
-```json
-...
-    "search-query": {
-        "type": "regex-query",
-        "field": {
-            "name": "field_name",
-            "value": "regex_value"
-        }
-    }
-...
-```
-**"regex-query"** is used for strings indexed as **keyword**.
 
-o- "fuzzy-query" :
+f- `common-terms`: Kept for compatibility: Elasticsearch removed `common` terms queries, so this runs a `match` query.
 ```json
-...
-    "search-query": {
-        "type": "fuzzy-query",
-        "field": {
-            "name": "field_name",
-            "value": "field_value"
-        }
-    }
-...
+{
+  "common-terms": {
+    "field": "field_name",
+    "value": "field_value"
+  }
+}
 ```
-p- "ids-query" :
-```json
-...
-    "search-query": {
-        "type": "ids-query",
-        "ids": ["id-1", "id-2", "id-n"]
-    }
-...
-```
-q- "bool-match-phrase-query" :
-```json
-...
-    "search-query": {
-        "type": "bool-match-phrase-query",
-        "bool-filter": {
-            "type": "bool-filter"
-        },
-        "fields": [
-            {
-                "name": "field_name-1",
-                "value": "field_value-1"
-            },
-            {
-                "name": "field_name-2",
-                "value": "field_value-2"
-            },
-            {
-                "name": "field_name-n",
-                "value": "field_value-n"
-            }
-        ]
-    }
-...
-```
-**"bool-filter"** can have one of these values : **"must"**, **"must-not"** or **"should"**.
 
+g- `query-string`: An Elasticsearch query string, for example `"(value-1) OR (value-2)"`.
+```json
+{
+  "query-string": "(value-1) OR (value-2)"
+}
+```
+
+h- `simple-string`: An Elasticsearch simple query string, for example `"(value-1) OR (value-2)"`.
+```json
+{
+  "simple-string": "(value-1) OR (value-2)"
+}
+```
+
+i- `prefix`: Documents whose `field` starts with `value`.
+```json
+{
+  "prefix": {
+    "field": "field_name",
+    "value": "prefix_value"
+  }
+}
+```
+
+j- `more-like-this`: Documents similar to the `like-texts`, compared on the `fields`.
+```json
+{
+  "more-like-this": {
+    "fields": [
+      "field-1",
+      "field-2",
+      "field-n"
+    ],
+    "like-texts": [
+      "value-1",
+      "value-2",
+      "value-n"
+    ]
+  }
+}
+```
+
+k- `range`: Documents whose `field` is between `gte` (greater than or equal) and `lte` (lower than or equal). Both bounds are optional. `range-type` is `"integer"`, `"long"`, `"float"` or `"string"`; bounds can be numbers or strings.
+```json
+{
+  "range": {
+    "field": "age",
+    "range-type": "integer",
+    "gte": 18,
+    "lte": 65
+  }
+}
+```
+
+l- `exists`: Documents that have a value in the given field.
+```json
+{
+  "exists": "field_name"
+}
+```
+
+m- `wildcard`: Documents whose `field` matches a wildcard pattern (`*` and `?`).
+```json
+{
+  "wildcard": {
+    "field": "field_name",
+    "value": "wild*card"
+  }
+}
+```
+
+n- `regex`: Documents whose `field` matches a regular expression. Use it on fields indexed as `keyword`.
+```json
+{
+  "regex": {
+    "field": "field_name",
+    "value": "regex_value.*"
+  }
+}
+```
+
+o- `fuzzy`: Documents whose `field` is close to `value` (typos allowed).
+```json
+{
+  "fuzzy": {
+    "field": "field_name",
+    "value": "field_value"
+  }
+}
+```
+
+p- `ids`: Documents with these ids.
+```json
+{
+  "ids": [
+    "id-1",
+    "id-2",
+    "id-n"
+  ]
+}
+```
+
+q- `bool-match-phrase`: Combines `match` phrases on several fields. `bool-filter` is `"must"`, `"must-not"` or `"should"`.
+```json
+{
+  "bool-match-phrase": {
+    "bool-filter": "must",
+    "fields": [
+      {
+        "field": "field_name-1",
+        "value": "field_value-1"
+      },
+      {
+        "field": "field_name-2",
+        "value": "field_value-2"
+      }
+    ]
+  }
+}
+```
 
 ### 1- Elasticsearch to File:
 
-This is a one-time job. See section [12- Elasticsearch Search Queries](#12--elasticsearch-search-queries) to fill in the 
+This is a one-time job. See section [0- Elasticsearch Search Queries](#0--elasticsearch-search-queries) to fill in the 
 `search-query` property for your Search Query:
 
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "elasticsearch",
+  "input": {
+    "elasticsearch": {
       "index": "your-elasticsearch-index",
-      "bulk-enabled": false, // supported values: 'false' and 'true'
+      "bulk-enabled": false,
       "search-query": {
-        ....,
-        // See section [12- Elasticsearch Search Queries] to fill in the `search-query` property
-        ....
+        "match": {
+          "field": "gender",
+          "value": "female"
+        }
       }
-    },
-    "output": {
-      "type": "file",
-      "data-type": {
-        "type": "json" // supported values: 'avro', 'orc'(See **Note about ORC**), 'parquet'(See **Note about Parquet**), 'xml'(See **Note about XML**), 'csv'(See **Note about CSV**), 'json' and 'xlsx'
-      },
-      "path": "/path/to/data/json/output"
-    },
-    "storage": {
-      "type": "local" // supported values: 'local' and 'hdfs'
-    },
-    "save-mode": {
-      "type": "append" // supported values: 'overwrite', 'append', 'error-if-exists' and 'ignore'
     }
-  }
+  },
+  "output": {
+    "file": {
+      "path": "/path/to/data/json/output",
+      "format": "json"
+    }
+  },
+  "storage": "local",
+  "save-mode": "append"
 }
 ```
 
@@ -1628,29 +1511,29 @@ This is a one-time job. See section [12- Elasticsearch Search Queries](#12--elas
 #### a- Elasticsearch to Kafka using Kafka Producer:
 
 
-This is a one-time job. See section [12- Elasticsearch Search Queries](#12--elasticsearch-search-queries) to fill in the
+This is a one-time job. See section [0- Elasticsearch Search Queries](#0--elasticsearch-search-queries) to fill in the
 `search-query` property for your Search Query:
 
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "elasticsearch",
+  "input": {
+    "elasticsearch": {
       "index": "your-elasticsearch-index",
-      "bulk-enabled": false, // supported values: 'false' and 'true'
+      "bulk-enabled": false,
       "search-query": {
-        ....,
-        // See section [12- Elasticsearch Search Queries] to fill in the `search-query` property
-        ....
+        "match": {
+          "field": "gender",
+          "value": "female"
+        }
       }
-    },
-    "output": {
-      "type": "kafka",
+    }
+  },
+  "output": {
+    "kafka": {
       "topic": "your-kafka-topic",
-      "kafka-mode": {
-        "type": "pure-kafka-producer",
-        "brokers" : "your-broker-host:your-broker-port" // eg: localhost:9092
+      "mode": {
+        "pure-kafka-producer": "your-broker-host:your-broker-port"
       }
     }
   }
@@ -1659,29 +1542,29 @@ This is a one-time job. See section [12- Elasticsearch Search Queries](#12--elas
 
 #### b- Elasticsearch to Kafka using Spark Kafka Connector:
 
-This is a one-time job. See section [12- Elasticsearch Search Queries](#12--elasticsearch-search-queries) to fill in the
+This is a one-time job. See section [0- Elasticsearch Search Queries](#0--elasticsearch-search-queries) to fill in the
 `search-query` property for your Search Query:
 
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "elasticsearch",
+  "input": {
+    "elasticsearch": {
       "index": "your-elasticsearch-index",
-      "bulk-enabled": false, // supported values: 'false' and 'true'
+      "bulk-enabled": false,
       "search-query": {
-        ....,
-        // See section [12- Elasticsearch Search Queries] to fill in the `search-query` property
-        ....
+        "match": {
+          "field": "gender",
+          "value": "female"
+        }
       }
-    },
-    "output": {
-      "type": "kafka",
+    }
+  },
+  "output": {
+    "kafka": {
       "topic": "your-kafka-topic",
-      "kafka-mode": {
-        "type": "spark-kafka-plugin-producer",
-        "brokers" : "your-broker-host:your-broker-port" // eg: localhost:9092
+      "mode": {
+        "spark-kafka-plugin-producer": "your-broker-host:your-broker-port"
       }
     }
   }
@@ -1690,89 +1573,88 @@ This is a one-time job. See section [12- Elasticsearch Search Queries](#12--elas
 
 ### 3- Elasticsearch to Postgres:
 
-This is a one-time job. See section [12- Elasticsearch Search Queries](#12--elasticsearch-search-queries) to fill in the
+This is a one-time job. See section [0- Elasticsearch Search Queries](#0--elasticsearch-search-queries) to fill in the
 `search-query` property for your Search Query:
 
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "elasticsearch",
+  "input": {
+    "elasticsearch": {
       "index": "your-elasticsearch-index",
-      "bulk-enabled": false, // supported values: 'false' and 'true'
+      "bulk-enabled": false,
       "search-query": {
-        ....,
-        // See section [12- Elasticsearch Search Queries] to fill in the `search-query` property
-        ....
+        "match": {
+          "field": "gender",
+          "value": "female"
+        }
       }
-    },
-    "output": {
-      "type": "postgres",
-      "database": "your-database",
-      "table": "your-table or your-schema.your-table" // "my_table" or "my_schema.my_table"
-    },
-    "save-mode": {
-      "type": "append" // supported values: 'overwrite', 'append', 'error-if-exists' and 'ignore'
     }
-  }
+  },
+  "output": {
+    "postgres": {
+      "database": "your-database",
+      "table": "your-table or your-schema.your-table"
+    }
+  },
+  "save-mode": "append"
 }
 ```
 
 ### 4- Elasticsearch to Cassandra:
 
-This is a one-time job. See section [12- Elasticsearch Search Queries](#12--elasticsearch-search-queries) to fill in the
+This is a one-time job. See section [0- Elasticsearch Search Queries](#0--elasticsearch-search-queries) to fill in the
 `search-query` property for your Search Query:
 
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "elasticsearch",
+  "input": {
+    "elasticsearch": {
       "index": "your-elasticsearch-index",
-      "bulk-enabled": false, // supported values: 'false' and 'true'
+      "bulk-enabled": false,
       "search-query": {
-        ....,
-        // See section [12- Elasticsearch Search Queries] to fill in the `search-query` property
-        ....
+        "match": {
+          "field": "gender",
+          "value": "female"
+        }
       }
-    },
-    "output": {
-      "type": "cassandra",
+    }
+  },
+  "output": {
+    "cassandra": {
       "keyspace": "your-keyspace",
       "table": "your-table"
-    },
-    "save-mode": {
-      "type": "append" // supported values: 'overwrite', 'append', 'error-if-exists' and 'ignore'
     }
-  }
+  },
+  "save-mode": "append"
 }
 ```
 
 ### 5- Elasticsearch to Elasticsearch:
 
-This is a one-time job. See section [12- Elasticsearch Search Queries](#12--elasticsearch-search-queries) to fill in the
+This is a one-time job. See section [0- Elasticsearch Search Queries](#0--elasticsearch-search-queries) to fill in the
 `search-query` property for your Search Query:
 
 `POST http://localhost:5555/conversion/route`
 ```json
 {
-  "route": {
-    "input": {
-      "type": "elasticsearch",
+  "input": {
+    "elasticsearch": {
       "index": "your-input-elasticsearch-index",
-      "bulk-enabled": false, // supported values: 'false' and 'true'
+      "bulk-enabled": false,
       "search-query": {
-        ....,
-        // See section [12- Elasticsearch Search Queries] to fill in the `search-query` property
-        ....
+        "match": {
+          "field": "gender",
+          "value": "female"
+        }
       }
-    },
-    "output": {
-      "type": "elasticsearch",
+    }
+  },
+  "output": {
+    "elasticsearch": {
       "index": "your-output-elasticsearch-index",
-      "bulk-enabled": false // supported values: 'false' and 'true'
+      "bulk-enabled": false
     }
   }
 }
@@ -1785,29 +1667,45 @@ This is a one-time job. See section [12- Elasticsearch Search Queries](#12--elas
 `POST http://localhost:5555/conversion/query`
 ```json
 {
-  "route": {
-    "type": "elastic-ops",
-    "operation": {
-      "type": "index-creation",
-      "index-name": "index-name",
-      "mapping": "{ \"properties\" : { ... }"
+  "index-creation": {
+    "index": "index-name",
+    "mapping": {
+      "properties": {
+        "name": {
+          "type": "text"
+        },
+        "age": {
+          "type": "integer"
+        },
+        "email": {
+          "type": "keyword"
+        }
+      }
     }
   }
 }
 ```
-**mapping** is an optional field. Your Elasticsearch mapping should be inside the **properties** tag.
+`mapping` is optional. It is the index mapping, `{"properties": {...}}`, as a JSON object (a string holding the same JSON also works).
 
 #### b- Index mapping:
 
 `POST http://localhost:5555/conversion/query`
 ```json
 {
-  "route": {
-    "type": "elastic-ops",
-    "operation": {
-      "type": "index-mapping",
-      "index-name": "index-name",
-      "mapping": "{ \"properties\" : { ... }"
+  "index-mapping": {
+    "index": "index-name",
+    "mapping": {
+      "properties": {
+        "name": {
+          "type": "text"
+        },
+        "age": {
+          "type": "integer"
+        },
+        "email": {
+          "type": "keyword"
+        }
+      }
     }
   }
 }
@@ -1819,13 +1717,7 @@ It adds a mapping for an existing index.
 `POST http://localhost:5555/conversion/query`
 ```json
 {
-  "route": {
-    "type": "elastic-ops",
-    "operation": {
-      "type": "index-deletion",
-      "index-name": "index-name"
-    }
-  }
+  "index-deletion": "index-name"
 }
 ```
 

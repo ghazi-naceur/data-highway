@@ -27,7 +27,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"avro\"\n        },\n        \"path\": \"/app/data/spark/input\"\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"parquet\",\n            \"compression\": {\n                \"type\": \"gzip\"\n            }\n        },\n        \"path\": \"/app/data/spark/output\"\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    },\n    \"save-mode\": {\n        \"type\": \"overwrite\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"file\": {\n      \"path\": \"/app/data/spark/input\",\n      \"format\": \"avro\"\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"/app/data/spark/output\",\n      \"format\": {\n        \"parquet\": {\n          \"compression\": \"gzip\"\n        }\n      }\n    }\n  },\n  \"storage\": \"local\",\n  \"save-mode\": \"overwrite\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -64,7 +64,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"csv\",\n            \"infer-schema\": true,\n            \"header\": true,\n            \"separator\": \";\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/csv/input\"\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"parquet\",\n            \"compression\": {\n                \"type\": \"none\"\n            }\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/parquet/output\"\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    },\n    \"save-mode\": {\n        \"type\": \"overwrite\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/csv/input\",\n      \"format\": {\n        \"csv\": {\n          \"infer-schema\": true,\n          \"header\": true,\n          \"separator\": \";\"\n        }\n      }\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/parquet/output\",\n      \"format\": {\n        \"parquet\": {\n          \"compression\": \"none\"\n        }\n      }\n    }\n  },\n  \"storage\": \"local\",\n  \"save-mode\": \"overwrite\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -101,7 +101,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"avro\"\n        },\n        \"path\": \"hdfs://localhost:9000/data/avro/input\"\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"parquet\",\n            \"compression\": {\n                \"type\": \"gzip\"\n            }\n        },\n        \"path\": \"hdfs://localhost:9000/data/parquet/output\"\n    },\n    \"storage\": {\n        \"type\": \"hdfs\"\n    },\n    \"save-mode\": {\n        \"type\": \"overwrite\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"file\": {\n      \"path\": \"hdfs://localhost:9000/data/avro/input\",\n      \"format\": \"avro\"\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"hdfs://localhost:9000/data/parquet/output\",\n      \"format\": {\n        \"parquet\": {\n          \"compression\": \"gzip\"\n        }\n      }\n    }\n  },\n  \"storage\": \"hdfs\",\n  \"save-mode\": \"overwrite\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -143,7 +143,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"avro\"\n        },\n        \"path\": \"/app/data/avro/input\"\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"orc\",\n            \"compression\": {\n                \"type\": \"none\"\n            }\n        },\n        \"path\": \"/app/data/orc/output\"\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    },\n    \"save-mode\": {\n        \"type\": \"overwrite\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"file\": {\n      \"path\": \"/app/data/avro/input\",\n      \"format\": \"avro\"\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"/app/data/orc/output\",\n      \"format\": {\n        \"orc\": {\n          \"compression\": \"none\"\n        }\n      }\n    }\n  },\n  \"storage\": \"local\",\n  \"save-mode\": \"overwrite\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -180,7 +180,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"json\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/json/input\"\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"orc\",\n            \"compression\": {\n                \"type\": \"lzo\"\n            }\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/orc/output\"\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    },\n    \"save-mode\": {\n        \"type\": \"overwrite\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/json/input\",\n      \"format\": \"json\"\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/orc/output\",\n      \"format\": {\n        \"orc\": {\n          \"compression\": \"lzo\"\n        }\n      }\n    }\n  },\n  \"storage\": \"local\",\n  \"save-mode\": \"overwrite\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -217,7 +217,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"avro\"\n        },\n        \"path\": \"hdfs://localhost:9000/data/avro/input\"\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"orc\",\n            \"compression\": {\n                \"type\": \"none\"\n            }\n        },\n        \"path\": \"hdfs://localhost:9000/data/orc/output\"\n    },\n    \"storage\": {\n        \"type\": \"hdfs\"\n    },\n    \"save-mode\": {\n        \"type\": \"overwrite\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"file\": {\n      \"path\": \"hdfs://localhost:9000/data/avro/input\",\n      \"format\": \"avro\"\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"hdfs://localhost:9000/data/orc/output\",\n      \"format\": {\n        \"orc\": {\n          \"compression\": \"none\"\n        }\n      }\n    }\n  },\n  \"storage\": \"hdfs\",\n  \"save-mode\": \"overwrite\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -259,7 +259,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"csv\",\n            \"infer-schema\": true,\n            \"header\": true,\n            \"separator\": \";\"\n        },\n        \"path\": \"/app/data/csv/input\"\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"avro\"\n        },\n        \"path\": \"/app/data/avro/output\"\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    },\n    \"save-mode\": {\n        \"type\": \"overwrite\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"file\": {\n      \"path\": \"/app/data/csv/input\",\n      \"format\": {\n        \"csv\": {\n          \"infer-schema\": true,\n          \"header\": true,\n          \"separator\": \";\"\n        }\n      }\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"/app/data/avro/output\",\n      \"format\": \"avro\"\n    }\n  },\n  \"storage\": \"local\",\n  \"save-mode\": \"overwrite\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -296,7 +296,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"parquet\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/parquet/input\"\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"avro\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/avro/output\"\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    },\n    \"save-mode\": {\n        \"type\": \"overwrite\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/parquet/input\",\n      \"format\": \"parquet\"\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/avro/output\",\n      \"format\": \"avro\"\n    }\n  },\n  \"storage\": \"local\",\n  \"save-mode\": \"overwrite\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -333,7 +333,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"avro\"\n        },\n        \"path\": \"hdfs://localhost:9000/data/avro/input\"\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"avro\"\n        },\n        \"path\": \"hdfs://localhost:9000/data/avro/output\"\n    },\n    \"storage\": {\n        \"type\": \"hdfs\"\n    },\n    \"save-mode\": {\n        \"type\": \"overwrite\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"file\": {\n      \"path\": \"hdfs://localhost:9000/data/avro/input\",\n      \"format\": \"avro\"\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"hdfs://localhost:9000/data/avro/output\",\n      \"format\": \"avro\"\n    }\n  },\n  \"storage\": \"hdfs\",\n  \"save-mode\": \"overwrite\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -375,7 +375,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"parquet\"\n        },\n        \"path\": \"/app/data/parquet/input\"\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"csv\",\n            \"infer-schema\": true,\n            \"header\": true,\n            \"separator\": \";\"\n        },\n        \"path\": \"/app/data/csv/output\"\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    },\n    \"save-mode\": {\n        \"type\": \"overwrite\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"file\": {\n      \"path\": \"/app/data/parquet/input\",\n      \"format\": \"parquet\"\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"/app/data/csv/output\",\n      \"format\": {\n        \"csv\": {\n          \"infer-schema\": true,\n          \"header\": true,\n          \"separator\": \";\"\n        }\n      }\n    }\n  },\n  \"storage\": \"local\",\n  \"save-mode\": \"overwrite\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -412,7 +412,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"json\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/json/input\"\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"csv\",\n            \"infer-schema\": true,\n            \"header\": true,\n            \"separator\": \";\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/csv/output\"\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    },\n    \"save-mode\": {\n        \"type\": \"overwrite\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/json/input\",\n      \"format\": \"json\"\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/csv/output\",\n      \"format\": {\n        \"csv\": {\n          \"infer-schema\": true,\n          \"header\": true,\n          \"separator\": \";\"\n        }\n      }\n    }\n  },\n  \"storage\": \"local\",\n  \"save-mode\": \"overwrite\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -449,7 +449,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"parquet\"\n        },\n        \"path\": \"hdfs://localhost:9000/data/parquet/input\"\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"csv\",\n            \"infer-schema\": true,\n            \"header\": true,\n            \"separator\": \";\"\n        },\n        \"path\": \"hdfs://localhost:9000/data/csv/output\"\n    },\n    \"storage\": {\n        \"type\": \"hdfs\"\n    },\n    \"save-mode\": {\n        \"type\": \"overwrite\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"file\": {\n      \"path\": \"hdfs://localhost:9000/data/parquet/input\",\n      \"format\": \"parquet\"\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"hdfs://localhost:9000/data/csv/output\",\n      \"format\": {\n        \"csv\": {\n          \"infer-schema\": true,\n          \"header\": true,\n          \"separator\": \";\"\n        }\n      }\n    }\n  },\n  \"storage\": \"hdfs\",\n  \"save-mode\": \"overwrite\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -491,7 +491,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"parquet\"\n        },\n        \"path\": \"hdfs://localhost:9000/app/data/parquet/input\"\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"json\"\n        },\n        \"path\": \"hdfs://localhost:9000/app/data/json/output\"\n    },\n    \"storage\": {\n        \"type\": \"hdfs\"\n    },\n    \"save-mode\": {\n        \"type\": \"overwrite\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"file\": {\n      \"path\": \"hdfs://localhost:9000/app/data/parquet/input\",\n      \"format\": \"parquet\"\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"hdfs://localhost:9000/app/data/json/output\",\n      \"format\": \"json\"\n    }\n  },\n  \"storage\": \"hdfs\",\n  \"save-mode\": \"overwrite\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -528,7 +528,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"xml\",\n            \"root-tag\": \"persons\",\n            \"row-tag\": \"person\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/xml/input\"\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"json\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/json/output\"\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    },\n    \"save-mode\": {\n        \"type\": \"overwrite\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/xml/input\",\n      \"format\": {\n        \"xml\": {\n          \"root-tag\": \"persons\",\n          \"row-tag\": \"person\"\n        }\n      }\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/json/output\",\n      \"format\": \"json\"\n    }\n  },\n  \"storage\": \"local\",\n  \"save-mode\": \"overwrite\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -565,7 +565,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"parquet\"\n        },\n        \"path\": \"hdfs://localhost:9000/data/parquet/input\"\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"json\"\n        },\n        \"path\": \"hdfs://localhost:9000/data/json/output\"\n    },\n    \"storage\": {\n        \"type\": \"hdfs\"\n    },\n    \"save-mode\": {\n        \"type\": \"overwrite\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"file\": {\n      \"path\": \"hdfs://localhost:9000/data/parquet/input\",\n      \"format\": \"parquet\"\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"hdfs://localhost:9000/data/json/output\",\n      \"format\": \"json\"\n    }\n  },\n  \"storage\": \"hdfs\",\n  \"save-mode\": \"overwrite\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -607,7 +607,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"parquet\"\n        },\n        \"path\": \"hdfs://localhost:9000/app/data/parquet/input\"\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"xlsx\"\n        },\n        \"path\": \"hdfs://localhost:9000/app/data/xlsx/output\"\n    },\n    \"storage\": {\n        \"type\": \"hdfs\"\n    },\n    \"save-mode\": {\n        \"type\": \"overwrite\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"file\": {\n      \"path\": \"hdfs://localhost:9000/app/data/parquet/input\",\n      \"format\": \"parquet\"\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"hdfs://localhost:9000/app/data/xlsx/output\",\n      \"format\": \"xlsx\"\n    }\n  },\n  \"storage\": \"hdfs\",\n  \"save-mode\": \"overwrite\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -644,7 +644,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"parquet\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/parquet/input\"\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"xlsx\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/xlsx/output\"\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    },\n    \"save-mode\": {\n        \"type\": \"overwrite\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/parquet/input\",\n      \"format\": \"parquet\"\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/xlsx/output\",\n      \"format\": \"xlsx\"\n    }\n  },\n  \"storage\": \"local\",\n  \"save-mode\": \"overwrite\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -681,7 +681,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"csv\",\n            \"infer-schema\": true,\n            \"header\": true,\n            \"separator\": \";\"\n        },\n        \"path\": \"hdfs://localhost:9000/data/csv/input\"\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"xlsx\"\n        },\n        \"path\": \"hdfs://localhost:9000/data/xlsx/output\"\n    },\n    \"storage\": {\n        \"type\": \"hdfs\"\n    },\n    \"save-mode\": {\n        \"type\": \"overwrite\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"file\": {\n      \"path\": \"hdfs://localhost:9000/data/csv/input\",\n      \"format\": {\n        \"csv\": {\n          \"infer-schema\": true,\n          \"header\": true,\n          \"separator\": \";\"\n        }\n      }\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"hdfs://localhost:9000/data/xlsx/output\",\n      \"format\": \"xlsx\"\n    }\n  },\n  \"storage\": \"hdfs\",\n  \"save-mode\": \"overwrite\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -723,7 +723,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"parquet\"\n        },\n        \"path\": \"hdfs://localhost:9000/app/data/parquet/input\"\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"xml\",\n            \"root-tag\": \"persons\",\n            \"row-tag\": \"person\"\n        },\n        \"path\": \"hdfs://localhost:9000/app/data/xml/output\"\n    },\n    \"storage\": {\n        \"type\": \"hdfs\"\n    },\n    \"save-mode\": {\n        \"type\": \"overwrite\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"file\": {\n      \"path\": \"hdfs://localhost:9000/app/data/parquet/input\",\n      \"format\": \"parquet\"\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"hdfs://localhost:9000/app/data/xml/output\",\n      \"format\": {\n        \"xml\": {\n          \"root-tag\": \"persons\",\n          \"row-tag\": \"person\"\n        }\n      }\n    }\n  },\n  \"storage\": \"hdfs\",\n  \"save-mode\": \"overwrite\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -760,7 +760,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"parquet\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/parquet/input\"\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"xml\",\n            \"root-tag\": \"persons\",\n            \"row-tag\": \"person\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/xml/output\"\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    },\n    \"save-mode\": {\n        \"type\": \"overwrite\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/parquet/input\",\n      \"format\": \"parquet\"\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/xml/output\",\n      \"format\": {\n        \"xml\": {\n          \"root-tag\": \"persons\",\n          \"row-tag\": \"person\"\n        }\n      }\n    }\n  },\n  \"storage\": \"local\",\n  \"save-mode\": \"overwrite\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -797,7 +797,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"csv\",\n            \"infer-schema\": true,\n            \"header\": true,\n            \"separator\": \";\"\n        },\n        \"path\": \"hdfs://localhost:9000/data/csv/input\"\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"xml\",\n            \"root-tag\": \"persons\",\n            \"row-tag\": \"person\"\n        },\n        \"path\": \"hdfs://localhost:9000/data/xml/output\"\n    },\n    \"storage\": {\n        \"type\": \"hdfs\"\n    },\n    \"save-mode\": {\n        \"type\": \"overwrite\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"file\": {\n      \"path\": \"hdfs://localhost:9000/data/csv/input\",\n      \"format\": {\n        \"csv\": {\n          \"infer-schema\": true,\n          \"header\": true,\n          \"separator\": \";\"\n        }\n      }\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"hdfs://localhost:9000/data/xml/output\",\n      \"format\": {\n        \"xml\": {\n          \"root-tag\": \"persons\",\n          \"row-tag\": \"person\"\n        }\n      }\n    }\n  },\n  \"storage\": \"hdfs\",\n  \"save-mode\": \"overwrite\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -844,7 +844,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"avro\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/avro/input\"\n    },\n    \"output\": {\n        \"type\": \"kafka\",\n        \"topic\": \"file_to_kafka_local_1\",\n        \"kafka-mode\": {\n            \"type\": \"pure-kafka-producer\",\n            \"brokers\" : \"localhost:9092\"\n        }\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/avro/input\",\n      \"format\": \"avro\"\n    }\n  },\n  \"output\": {\n    \"kafka\": {\n      \"topic\": \"file_to_kafka_local_1\",\n      \"mode\": {\n        \"pure-kafka-producer\": \"localhost:9092\"\n      }\n    }\n  },\n  \"storage\": \"local\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -874,7 +874,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"avro\"\n        },\n        \"path\": \"hdfs://localhost:9000/data/avro/input\"\n    },\n    \"output\": {\n        \"type\": \"kafka\",\n        \"topic\": \"file_to_kafka_local_1\",\n        \"kafka-mode\": {\n            \"type\": \"pure-kafka-producer\",\n            \"brokers\" : \"localhost:9092\"\n        }\n    },\n    \"storage\": {\n        \"type\": \"hdfs\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"file\": {\n      \"path\": \"hdfs://localhost:9000/data/avro/input\",\n      \"format\": \"avro\"\n    }\n  },\n  \"output\": {\n    \"kafka\": {\n      \"topic\": \"file_to_kafka_local_1\",\n      \"mode\": {\n        \"pure-kafka-producer\": \"localhost:9092\"\n      }\n    }\n  },\n  \"storage\": \"hdfs\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -909,7 +909,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"avro\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/avro/input\"\n    },\n    \"output\": {\n        \"type\": \"kafka\",\n        \"topic\": \"file_to_kafka_local_1\",\n        \"kafka-mode\": {\n            \"type\": \"spark-kafka-plugin-producer\",\n            \"brokers\" : \"localhost:9092\"\n        }\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/avro/input\",\n      \"format\": \"avro\"\n    }\n  },\n  \"output\": {\n    \"kafka\": {\n      \"topic\": \"file_to_kafka_local_1\",\n      \"mode\": {\n        \"spark-kafka-plugin-producer\": \"localhost:9092\"\n      }\n    }\n  },\n  \"storage\": \"local\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -939,7 +939,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"avro\"\n        },\n        \"path\": \"hdfs://localhost:9000/data/avro/input\"\n    },\n    \"output\": {\n        \"type\": \"kafka\",\n        \"topic\": \"file_to_kafka_local_1\",\n        \"kafka-mode\": {\n            \"type\": \"spark-kafka-plugin-producer\",\n            \"brokers\" : \"localhost:9092\"\n        }\n    },\n    \"storage\": {\n        \"type\": \"hdfs\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"file\": {\n      \"path\": \"hdfs://localhost:9000/data/avro/input\",\n      \"format\": \"avro\"\n    }\n  },\n  \"output\": {\n    \"kafka\": {\n      \"topic\": \"file_to_kafka_local_1\",\n      \"mode\": {\n        \"spark-kafka-plugin-producer\": \"localhost:9092\"\n      }\n    }\n  },\n  \"storage\": \"hdfs\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -976,7 +976,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"avro\"\n        },\n        \"path\": \"/data/spark/avro/input\"\n    },\n    \"output\": {\n        \"type\": \"postgres\",\n        \"database\": \"data_entities\",\n        \"table\": \"persons_schema.persons\"\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}"
+									"raw": "{\n  \"input\": {\n    \"file\": {\n      \"path\": \"/data/spark/avro/input\",\n      \"format\": \"avro\"\n    }\n  },\n  \"output\": {\n    \"postgres\": {\n      \"database\": \"data_entities\",\n      \"table\": \"persons_schema.persons\"\n    }\n  },\n  \"storage\": \"local\",\n  \"save-mode\": \"append\"\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/route",
@@ -1006,7 +1006,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"avro\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/avro/input\"\n    },\n    \"output\": {\n        \"type\": \"postgres\",\n        \"database\": \"data_entities\",\n        \"table\": \"persons_schema.persons\"\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}"
+									"raw": "{\n  \"input\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/avro/input\",\n      \"format\": \"avro\"\n    }\n  },\n  \"output\": {\n    \"postgres\": {\n      \"database\": \"data_entities\",\n      \"table\": \"persons_schema.persons\"\n    }\n  },\n  \"storage\": \"local\",\n  \"save-mode\": \"append\"\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/route",
@@ -1036,7 +1036,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"avro\"\n        },\n        \"path\": \"hdfs://localhost:9000/data/avro/input\"\n    },\n    \"output\": {\n        \"type\": \"postgres\",\n        \"database\": \"data_entities\",\n        \"table\": \"persons_schema.persons\"\n    },\n    \"storage\": {\n        \"type\": \"hdfs\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}"
+									"raw": "{\n  \"input\": {\n    \"file\": {\n      \"path\": \"hdfs://localhost:9000/data/avro/input\",\n      \"format\": \"avro\"\n    }\n  },\n  \"output\": {\n    \"postgres\": {\n      \"database\": \"data_entities\",\n      \"table\": \"persons_schema.persons\"\n    }\n  },\n  \"storage\": \"hdfs\",\n  \"save-mode\": \"append\"\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/route",
@@ -1071,7 +1071,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"parquet\"\n        },\n        \"path\": \"/app/data/parquet/input\"\n    },\n    \"output\": {\n        \"type\": \"cassandra\",\n        \"keyspace\": \"data_entities\",\n        \"table\": \"persons\"\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}"
+									"raw": "{\n  \"input\": {\n    \"file\": {\n      \"path\": \"/app/data/parquet/input\",\n      \"format\": \"parquet\"\n    }\n  },\n  \"output\": {\n    \"cassandra\": {\n      \"keyspace\": \"data_entities\",\n      \"table\": \"persons\"\n    }\n  },\n  \"storage\": \"local\",\n  \"save-mode\": \"append\"\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/route",
@@ -1101,7 +1101,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"avro\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/avro/input\"\n    },\n    \"output\": {\n        \"type\": \"cassandra\",\n        \"keyspace\": \"data_entities\",\n        \"table\": \"persons\"\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}"
+									"raw": "{\n  \"input\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/avro/input\",\n      \"format\": \"avro\"\n    }\n  },\n  \"output\": {\n    \"cassandra\": {\n      \"keyspace\": \"data_entities\",\n      \"table\": \"persons\"\n    }\n  },\n  \"storage\": \"local\",\n  \"save-mode\": \"append\"\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/route",
@@ -1131,7 +1131,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"avro\"\n        },\n        \"path\": \"hdfs://localhost:9000/data/avro/input\"\n    },\n    \"output\": {\n        \"type\": \"cassandra\",\n        \"keyspace\": \"data_entities\",\n        \"table\": \"persons\"\n    },\n    \"storage\": {\n        \"type\": \"hdfs\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}"
+									"raw": "{\n  \"input\": {\n    \"file\": {\n      \"path\": \"hdfs://localhost:9000/data/avro/input\",\n      \"format\": \"avro\"\n    }\n  },\n  \"output\": {\n    \"cassandra\": {\n      \"keyspace\": \"data_entities\",\n      \"table\": \"persons\"\n    }\n  },\n  \"storage\": \"hdfs\",\n  \"save-mode\": \"append\"\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/route",
@@ -1166,7 +1166,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"json\"\n        },\n        \"path\": \"/data/spark/json/input\"\n    },\n    \"output\": {\n        \"type\": \"elasticsearch\",\n        \"index\": \"persons-index\",\n        \"bulk-enabled\": false\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    }\n  }\n}"
+									"raw": "{\n  \"input\": {\n    \"file\": {\n      \"path\": \"/data/spark/json/input\",\n      \"format\": \"json\"\n    }\n  },\n  \"output\": {\n    \"elasticsearch\": {\n      \"index\": \"persons-index\",\n      \"bulk-enabled\": false\n    }\n  },\n  \"storage\": \"local\"\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/route",
@@ -1196,7 +1196,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"xml\",\n            \"root-tag\": \"persons\",\n            \"row-tag\": \"person\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/xml/input\"\n    },\n    \"output\": {\n        \"type\": \"elasticsearch\",\n        \"index\": \"persons-index-4\",\n        \"bulk-enabled\": false\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    }\n  }\n}"
+									"raw": "{\n  \"input\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/xml/input\",\n      \"format\": {\n        \"xml\": {\n          \"root-tag\": \"persons\",\n          \"row-tag\": \"person\"\n        }\n      }\n    }\n  },\n  \"output\": {\n    \"elasticsearch\": {\n      \"index\": \"persons-index-4\",\n      \"bulk-enabled\": false\n    }\n  },\n  \"storage\": \"local\"\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/route",
@@ -1226,7 +1226,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"xlsx\"\n        },\n        \"path\": \"hdfs://localhost:9000/data/xlsx/input\"\n    },\n    \"output\": {\n        \"type\": \"elasticsearch\",\n        \"index\": \"persons-index-9\",\n        \"bulk-enabled\": false\n    },\n    \"storage\": {\n        \"type\": \"hdfs\"\n    }\n  }\n}"
+									"raw": "{\n  \"input\": {\n    \"file\": {\n      \"path\": \"hdfs://localhost:9000/data/xlsx/input\",\n      \"format\": \"xlsx\"\n    }\n  },\n  \"output\": {\n    \"elasticsearch\": {\n      \"index\": \"persons-index-9\",\n      \"bulk-enabled\": false\n    }\n  },\n  \"storage\": \"hdfs\"\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/route",
@@ -1269,7 +1269,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"kafka\",\n        \"topic\": \"file_to_kafka_local_1\",\n        \"kafka-mode\" : {\n            \"type\" : \"pure-kafka-consumer\",\n            \"brokers\" : \"localhost:9092\",\n            \"consumer-group\" : \"consumer-group-13\",\n            \"offset\" : {\n                \"type\": \"earliest\"\n            }\n        }\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"csv\",\n            \"infer-schema\": true,\n            \"header\": true,\n            \"separator\": \";\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/csv/output\"\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}\n"
+											"raw": "{\n  \"input\": {\n    \"kafka\": {\n      \"topic\": \"file_to_kafka_local_1\",\n      \"mode\": {\n        \"pure-kafka-consumer\": {\n          \"brokers\": \"localhost:9092\",\n          \"consumer-group\": \"consumer-group-13\",\n          \"offset\": \"earliest\"\n        }\n      }\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/csv/output\",\n      \"format\": {\n        \"csv\": {\n          \"infer-schema\": true,\n          \"header\": true,\n          \"separator\": \";\"\n        }\n      }\n    }\n  },\n  \"storage\": \"local\",\n  \"save-mode\": \"append\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -1299,7 +1299,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"kafka\",\n        \"topic\": \"file_to_kafka_local_1\",\n        \"kafka-mode\" : {\n            \"type\" : \"pure-kafka-consumer\",\n            \"brokers\" : \"localhost:9092\",\n            \"consumer-group\" : \"consumer-group-14\",\n            \"offset\" : {\n                \"type\": \"earliest\"\n            }\n        }\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"csv\",\n            \"infer-schema\": true,\n            \"header\": true,\n            \"separator\": \";\"\n        },\n        \"path\": \"hdfs://localhost:9000/data/csv/output\"\n    },\n    \"storage\": {\n        \"type\": \"hdfs\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}\n"
+											"raw": "{\n  \"input\": {\n    \"kafka\": {\n      \"topic\": \"file_to_kafka_local_1\",\n      \"mode\": {\n        \"pure-kafka-consumer\": {\n          \"brokers\": \"localhost:9092\",\n          \"consumer-group\": \"consumer-group-14\",\n          \"offset\": \"earliest\"\n        }\n      }\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"hdfs://localhost:9000/data/csv/output\",\n      \"format\": {\n        \"csv\": {\n          \"infer-schema\": true,\n          \"header\": true,\n          \"separator\": \";\"\n        }\n      }\n    }\n  },\n  \"storage\": \"hdfs\",\n  \"save-mode\": \"append\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -1334,7 +1334,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"kafka\",\n        \"topic\": \"file_to_kafka_local_1\",\n        \"kafka-mode\" : {\n            \"type\" : \"pure-kafka-streams-consumer\",\n            \"brokers\" : \"localhost:9092\",\n            \"stream-app-id\" : \"app-id-11\",\n            \"offset\" : {\n                \"type\": \"earliest\"\n            }\n        }\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"xlsx\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/xlsx/output\"\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}\n"
+											"raw": "{\n  \"input\": {\n    \"kafka\": {\n      \"topic\": \"file_to_kafka_local_1\",\n      \"mode\": {\n        \"pure-kafka-streams-consumer\": {\n          \"brokers\": \"localhost:9092\",\n          \"stream-app-id\": \"app-id-11\",\n          \"offset\": \"earliest\"\n        }\n      }\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/xlsx/output\",\n      \"format\": \"xlsx\"\n    }\n  },\n  \"storage\": \"local\",\n  \"save-mode\": \"append\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -1364,7 +1364,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"kafka\",\n        \"topic\": \"file_to_kafka_local_1\",\n        \"kafka-mode\" : {\n            \"type\" : \"pure-kafka-streams-consumer\",\n            \"brokers\" : \"localhost:9092\",\n            \"stream-app-id\" : \"app-id-10\",\n            \"offset\" : {\n                \"type\": \"earliest\"\n            }\n        }\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"xlsx\"\n        },\n        \"path\": \"hdfs://localhost:9000/data/xlsx/output\"\n    },\n    \"storage\": {\n        \"type\": \"hdfs\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}\n"
+											"raw": "{\n  \"input\": {\n    \"kafka\": {\n      \"topic\": \"file_to_kafka_local_1\",\n      \"mode\": {\n        \"pure-kafka-streams-consumer\": {\n          \"brokers\": \"localhost:9092\",\n          \"stream-app-id\": \"app-id-10\",\n          \"offset\": \"earliest\"\n        }\n      }\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"hdfs://localhost:9000/data/xlsx/output\",\n      \"format\": \"xlsx\"\n    }\n  },\n  \"storage\": \"hdfs\",\n  \"save-mode\": \"append\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -1399,7 +1399,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"kafka\",\n        \"topic\": \"file_to_kafka_local_1\",\n        \"kafka-mode\" : {\n            \"type\" : \"spark-kafka-plugin-consumer\",\n            \"brokers\" : \"localhost:9092\",\n            \"offset\" : {\n                \"type\": \"earliest\"\n            }\n        }\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"csv\",\n            \"infer-schema\": true,\n            \"header\": true,\n            \"separator\": \";\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/csv/output\"\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}\n"
+											"raw": "{\n  \"input\": {\n    \"kafka\": {\n      \"topic\": \"file_to_kafka_local_1\",\n      \"mode\": {\n        \"spark-kafka-plugin-consumer\": {\n          \"brokers\": \"localhost:9092\",\n          \"offset\": \"earliest\"\n        }\n      }\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/csv/output\",\n      \"format\": {\n        \"csv\": {\n          \"infer-schema\": true,\n          \"header\": true,\n          \"separator\": \";\"\n        }\n      }\n    }\n  },\n  \"storage\": \"local\",\n  \"save-mode\": \"append\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -1429,7 +1429,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"kafka\",\n        \"topic\": \"file_to_kafka_local_2\",\n        \"kafka-mode\" : {\n            \"type\" : \"spark-kafka-plugin-consumer\",\n            \"brokers\" : \"localhost:9092\",\n            \"offset\" : {\n                \"type\": \"earliest\"\n            }\n        }\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"parquet\"\n        },\n        \"path\": \"hdfs://localhost:9000/data/parquet/output\"\n    },\n    \"storage\": {\n        \"type\": \"hdfs\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}\n"
+											"raw": "{\n  \"input\": {\n    \"kafka\": {\n      \"topic\": \"file_to_kafka_local_2\",\n      \"mode\": {\n        \"spark-kafka-plugin-consumer\": {\n          \"brokers\": \"localhost:9092\",\n          \"offset\": \"earliest\"\n        }\n      }\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"hdfs://localhost:9000/data/parquet/output\",\n      \"format\": \"parquet\"\n    }\n  },\n  \"storage\": \"hdfs\",\n  \"save-mode\": \"append\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -1469,7 +1469,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"kafka\",\n        \"topic\": \"file_to_kafka_local_2\",\n        \"kafka-mode\": {\n            \"type\": \"pure-kafka-streams-producer\",\n            \"brokers\" : \"localhost:9092\",\n            \"stream-app-id\" : \"stream-app-name-1\",\n            \"offset\" : {\n                \"type\": \"earliest\"\n            }\n        }\n    },\n    \"output\": {\n        \"type\": \"kafka\",\n        \"topic\": \"file_to_kafka_local_1\"\n    }\n  }\n}\n"
+											"raw": "{\n  \"input\": {\n    \"kafka\": {\n      \"topic\": \"file_to_kafka_local_2\",\n      \"mode\": {\n        \"pure-kafka-streams-producer\": {\n          \"brokers\": \"localhost:9092\",\n          \"stream-app-id\": \"stream-app-name-1\",\n          \"offset\": \"earliest\"\n        }\n      }\n    }\n  },\n  \"output\": {\n    \"kafka\": {\n      \"topic\": \"file_to_kafka_local_1\"\n    }\n  }\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -1504,7 +1504,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"kafka\",\n        \"topic\": \"file_to_kafka_local_2\",\n        \"kafka-mode\" : {\n            \"type\" : \"spark-kafka-plugin-streams-producer\",\n            \"brokers\" : \"localhost:9092\",\n            \"offset\" : {\n                \"type\": \"earliest\"\n            }\n        }\n    },\n    \"output\": {\n        \"type\": \"kafka\",\n        \"topic\": \"file_to_kafka_local_1\"\n    }\n  }\n}\n"
+											"raw": "{\n  \"input\": {\n    \"kafka\": {\n      \"topic\": \"file_to_kafka_local_2\",\n      \"mode\": {\n        \"spark-kafka-plugin-streams-producer\": {\n          \"brokers\": \"localhost:9092\",\n          \"offset\": \"earliest\"\n        }\n      }\n    }\n  },\n  \"output\": {\n    \"kafka\": {\n      \"topic\": \"file_to_kafka_local_1\"\n    }\n  }\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -1544,7 +1544,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"kafka\",\n        \"topic\": \"file_to_kafka_local_1\",\n        \"kafka-mode\" : {\n            \"type\" : \"pure-kafka-consumer\",\n            \"brokers\" : \"localhost:9092\",\n            \"consumer-group\" : \"consumer-group-1\",\n            \"offset\" : {\n                \"type\": \"earliest\"\n            }\n        }\n    },\n    \"output\": {\n        \"type\": \"postgres\",\n        \"database\": \"data_entities\",\n        \"table\": \"persons_schema.persons\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}\n"
+											"raw": "{\n  \"input\": {\n    \"kafka\": {\n      \"topic\": \"file_to_kafka_local_1\",\n      \"mode\": {\n        \"pure-kafka-consumer\": {\n          \"brokers\": \"localhost:9092\",\n          \"consumer-group\": \"consumer-group-1\",\n          \"offset\": \"earliest\"\n        }\n      }\n    }\n  },\n  \"output\": {\n    \"postgres\": {\n      \"database\": \"data_entities\",\n      \"table\": \"persons_schema.persons\"\n    }\n  },\n  \"save-mode\": \"append\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -1579,7 +1579,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"kafka\",\n        \"topic\": \"file_to_kafka_local_1\",\n        \"kafka-mode\" : {\n            \"type\" : \"pure-kafka-streams-consumer\",\n            \"brokers\" : \"localhost:9092\",\n            \"stream-app-id\" : \"app-id-1\",\n            \"offset\" : {\n                \"type\": \"earliest\"\n            }\n        }\n    },\n    \"output\": {\n        \"type\": \"postgres\",\n        \"database\": \"data_entities\",\n        \"table\": \"persons_schema.persons\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}\n"
+											"raw": "{\n  \"input\": {\n    \"kafka\": {\n      \"topic\": \"file_to_kafka_local_1\",\n      \"mode\": {\n        \"pure-kafka-streams-consumer\": {\n          \"brokers\": \"localhost:9092\",\n          \"stream-app-id\": \"app-id-1\",\n          \"offset\": \"earliest\"\n        }\n      }\n    }\n  },\n  \"output\": {\n    \"postgres\": {\n      \"database\": \"data_entities\",\n      \"table\": \"persons_schema.persons\"\n    }\n  },\n  \"save-mode\": \"append\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -1614,7 +1614,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"kafka\",\n        \"topic\": \"file_to_kafka_local_1\",\n        \"kafka-mode\" : {\n            \"type\" : \"spark-kafka-plugin-consumer\",\n            \"brokers\" : \"localhost:9092\",\n            \"offset\" : {\n                \"type\": \"earliest\"\n            }\n        }\n    },\n    \"output\": {\n        \"type\": \"postgres\",\n        \"database\": \"data_entities\",\n        \"table\": \"persons_schema.persons\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}\n"
+											"raw": "{\n  \"input\": {\n    \"kafka\": {\n      \"topic\": \"file_to_kafka_local_1\",\n      \"mode\": {\n        \"spark-kafka-plugin-consumer\": {\n          \"brokers\": \"localhost:9092\",\n          \"offset\": \"earliest\"\n        }\n      }\n    }\n  },\n  \"output\": {\n    \"postgres\": {\n      \"database\": \"data_entities\",\n      \"table\": \"persons_schema.persons\"\n    }\n  },\n  \"save-mode\": \"append\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -1654,7 +1654,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"kafka\",\n        \"topic\": \"file_to_kafka_local_1\",\n        \"kafka-mode\" : {\n            \"type\" : \"pure-kafka-consumer\",\n            \"brokers\" : \"localhost:9092\",\n            \"consumer-group\" : \"consumer-group-1\",\n            \"offset\" : {\n                \"type\": \"earliest\"\n            }\n        }\n    },\n    \"output\": {\n        \"type\": \"cassandra\",\n        \"keyspace\": \"data_entities\",\n        \"table\": \"persons\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}\n"
+											"raw": "{\n  \"input\": {\n    \"kafka\": {\n      \"topic\": \"file_to_kafka_local_1\",\n      \"mode\": {\n        \"pure-kafka-consumer\": {\n          \"brokers\": \"localhost:9092\",\n          \"consumer-group\": \"consumer-group-1\",\n          \"offset\": \"earliest\"\n        }\n      }\n    }\n  },\n  \"output\": {\n    \"cassandra\": {\n      \"keyspace\": \"data_entities\",\n      \"table\": \"persons\"\n    }\n  },\n  \"save-mode\": \"append\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -1689,7 +1689,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"kafka\",\n        \"topic\": \"file_to_kafka_local_1\",\n        \"kafka-mode\" : {\n            \"type\" : \"pure-kafka-streams-consumer\",\n            \"brokers\" : \"localhost:9092\",\n            \"stream-app-id\" : \"app-id-3\",\n            \"offset\" : {\n                \"type\": \"earliest\"\n            }\n        }\n    },\n    \"output\": {\n        \"type\": \"cassandra\",\n        \"keyspace\": \"data_entities\",\n        \"table\": \"persons\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}\n"
+											"raw": "{\n  \"input\": {\n    \"kafka\": {\n      \"topic\": \"file_to_kafka_local_1\",\n      \"mode\": {\n        \"pure-kafka-streams-consumer\": {\n          \"brokers\": \"localhost:9092\",\n          \"stream-app-id\": \"app-id-3\",\n          \"offset\": \"earliest\"\n        }\n      }\n    }\n  },\n  \"output\": {\n    \"cassandra\": {\n      \"keyspace\": \"data_entities\",\n      \"table\": \"persons\"\n    }\n  },\n  \"save-mode\": \"append\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -1724,7 +1724,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"kafka\",\n        \"topic\": \"file_to_kafka_local_1\",\n        \"kafka-mode\" : {\n            \"type\" : \"spark-kafka-plugin-consumer\",\n            \"brokers\" : \"localhost:9092\",\n            \"offset\" : {\n                \"type\": \"earliest\"\n            }\n        }\n    },\n    \"output\": {\n        \"type\": \"cassandra\",\n        \"keyspace\": \"data_entities\",\n        \"table\": \"persons\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}\n"
+											"raw": "{\n  \"input\": {\n    \"kafka\": {\n      \"topic\": \"file_to_kafka_local_1\",\n      \"mode\": {\n        \"spark-kafka-plugin-consumer\": {\n          \"brokers\": \"localhost:9092\",\n          \"offset\": \"earliest\"\n        }\n      }\n    }\n  },\n  \"output\": {\n    \"cassandra\": {\n      \"keyspace\": \"data_entities\",\n      \"table\": \"persons\"\n    }\n  },\n  \"save-mode\": \"append\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -1764,7 +1764,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"kafka\",\n        \"topic\": \"file_to_kafka_local_1\",\n        \"kafka-mode\" : {\n            \"type\" : \"pure-kafka-consumer\",\n            \"brokers\" : \"localhost:9092\",\n            \"consumer-group\" : \"consumer-group-6\",\n            \"offset\" : {\n                \"type\": \"earliest\"\n            }\n        }\n    },\n    \"output\": {\n        \"type\": \"elasticsearch\",\n        \"index\": \"persons-index-4\",\n        \"bulk-enabled\": true\n    }\n  }\n}\n"
+											"raw": "{\n  \"input\": {\n    \"kafka\": {\n      \"topic\": \"file_to_kafka_local_1\",\n      \"mode\": {\n        \"pure-kafka-consumer\": {\n          \"brokers\": \"localhost:9092\",\n          \"consumer-group\": \"consumer-group-6\",\n          \"offset\": \"earliest\"\n        }\n      }\n    }\n  },\n  \"output\": {\n    \"elasticsearch\": {\n      \"index\": \"persons-index-4\",\n      \"bulk-enabled\": true\n    }\n  }\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -1799,7 +1799,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"kafka\",\n        \"topic\": \"file_to_kafka_local_1\",\n        \"kafka-mode\" : {\n            \"type\" : \"pure-kafka-streams-consumer\",\n            \"brokers\" : \"localhost:9092\",\n            \"stream-app-id\" : \"app-id-8\",\n            \"offset\" : {\n                \"type\": \"earliest\"\n            }\n        }\n    },\n    \"output\": {\n        \"type\": \"elasticsearch\",\n        \"index\": \"persons-index-4\",\n        \"bulk-enabled\": true\n    }\n  }\n}\n"
+											"raw": "{\n  \"input\": {\n    \"kafka\": {\n      \"topic\": \"file_to_kafka_local_1\",\n      \"mode\": {\n        \"pure-kafka-streams-consumer\": {\n          \"brokers\": \"localhost:9092\",\n          \"stream-app-id\": \"app-id-8\",\n          \"offset\": \"earliest\"\n        }\n      }\n    }\n  },\n  \"output\": {\n    \"elasticsearch\": {\n      \"index\": \"persons-index-4\",\n      \"bulk-enabled\": true\n    }\n  }\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -1834,7 +1834,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"kafka\",\n        \"topic\": \"file_to_kafka_local_1\",\n        \"kafka-mode\" : {\n            \"type\" : \"spark-kafka-plugin-consumer\",\n            \"brokers\" : \"localhost:9092\",\n            \"offset\" : {\n                \"type\": \"earliest\"\n            }\n        }\n    },\n    \"output\": {\n        \"type\": \"elasticsearch\",\n        \"index\": \"persons-index-4\",\n        \"bulk-enabled\": false\n    }\n  }\n}\n"
+											"raw": "{\n  \"input\": {\n    \"kafka\": {\n      \"topic\": \"file_to_kafka_local_1\",\n      \"mode\": {\n        \"spark-kafka-plugin-consumer\": {\n          \"brokers\": \"localhost:9092\",\n          \"offset\": \"earliest\"\n        }\n      }\n    }\n  },\n  \"output\": {\n    \"elasticsearch\": {\n      \"index\": \"persons-index-4\",\n      \"bulk-enabled\": false\n    }\n  }\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -1871,7 +1871,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"query\": {\n    \"type\": \"kafka-ops\",\n    \"operation\": {\n      \"type\": \"topic-creation\",\n      \"topic-name\": \"new-topic\",\n      \"broker-hosts\": \"localhost:9092\",\n      \"partitions\": 3,\n      \"replication-factor\": 3\n    }\n  }\n}"
+									"raw": "{\n  \"topic-creation\": {\n    \"topic\": \"new-topic\",\n    \"brokers\": \"localhost:9092\",\n    \"partitions\": 3,\n    \"replication-factor\": 3\n  }\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/query",
@@ -1901,7 +1901,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"query\": {\n    \"type\": \"kafka-ops\",\n    \"operation\": {\n      \"type\": \"topic-deletion\",\n      \"topic-name\": \"new-topic\",\n      \"broker-hosts\": \"localhost:9092\"\n    }\n  }\n}"
+									"raw": "{\n  \"topic-deletion\": {\n    \"topic\": \"new-topic\",\n    \"brokers\": \"localhost:9092\"\n  }\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/query",
@@ -1931,7 +1931,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"query\": {\n    \"type\": \"kafka-ops\",\n    \"operation\": {\n      \"type\": \"topics-list\",\n      \"broker-hosts\": \"localhost:9092\"\n    }\n  }\n}"
+									"raw": "{\n  \"topics-list\": \"localhost:9092\"\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/query",
@@ -1971,7 +1971,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"postgres\",\n        \"database\": \"data_entities\",\n        \"table\": \"persons_schema.persons\"\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"avro\"\n        },\n        \"path\": \"/data/spark/avro/input\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}"
+									"raw": "{\n  \"input\": {\n    \"postgres\": {\n      \"database\": \"data_entities\",\n      \"table\": \"persons_schema.persons\"\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"/data/spark/avro/input\",\n      \"format\": \"avro\"\n    }\n  },\n  \"save-mode\": \"append\"\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/route",
@@ -2001,7 +2001,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"postgres\",\n        \"database\": \"data_entities\",\n        \"table\": \"persons_schema.persons\"\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"json\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/json/output\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}"
+									"raw": "{\n  \"input\": {\n    \"postgres\": {\n      \"database\": \"data_entities\",\n      \"table\": \"persons_schema.persons\"\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/json/output\",\n      \"format\": \"json\"\n    }\n  },\n  \"save-mode\": \"append\"\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/route",
@@ -2031,7 +2031,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"postgres\",\n        \"database\": \"data_entities\",\n        \"table\": \"persons_schema.persons\"\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"csv\",\n            \"infer-schema\": true,\n            \"header\": true,\n            \"separator\": \";\"\n        },\n        \"path\": \"hdfs://localhost:9000/data/csv/output\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}"
+									"raw": "{\n  \"input\": {\n    \"postgres\": {\n      \"database\": \"data_entities\",\n      \"table\": \"persons_schema.persons\"\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"hdfs://localhost:9000/data/csv/output\",\n      \"format\": {\n        \"csv\": {\n          \"infer-schema\": true,\n          \"header\": true,\n          \"separator\": \";\"\n        }\n      }\n    }\n  },\n  \"save-mode\": \"append\"\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/route",
@@ -2066,7 +2066,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"postgres\",\n        \"database\": \"data_entities\",\n        \"table\": \"persons_schema.persons\"\n    },\n    \"output\": {\n        \"type\": \"kafka\",\n        \"topic\": \"file_to_kafka_local_1\",\n        \"kafka-mode\": {\n            \"type\": \"pure-kafka-producer\",\n            \"brokers\" : \"localhost:9092\"\n        }\n    }\n  }\n}"
+									"raw": "{\n  \"input\": {\n    \"postgres\": {\n      \"database\": \"data_entities\",\n      \"table\": \"persons_schema.persons\"\n    }\n  },\n  \"output\": {\n    \"kafka\": {\n      \"topic\": \"file_to_kafka_local_1\",\n      \"mode\": {\n        \"pure-kafka-producer\": \"localhost:9092\"\n      }\n    }\n  }\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/route",
@@ -2096,7 +2096,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"postgres\",\n        \"database\": \"data_entities\",\n        \"table\": \"persons_schema.persons\"\n    },\n    \"output\": {\n        \"type\": \"kafka\",\n        \"topic\": \"file_to_kafka_local_1\",\n        \"kafka-mode\": {\n            \"type\": \"spark-kafka-plugin-producer\",\n            \"brokers\" : \"localhost:9092\"\n        }\n    }\n  }\n}"
+									"raw": "{\n  \"input\": {\n    \"postgres\": {\n      \"database\": \"data_entities\",\n      \"table\": \"persons_schema.persons\"\n    }\n  },\n  \"output\": {\n    \"kafka\": {\n      \"topic\": \"file_to_kafka_local_1\",\n      \"mode\": {\n        \"spark-kafka-plugin-producer\": \"localhost:9092\"\n      }\n    }\n  }\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/route",
@@ -2131,7 +2131,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"postgres\",\n        \"database\": \"data_entities\",\n        \"table\": \"persons_schema.persons\"\n    },\n    \"output\": {\n        \"type\": \"postgres\",\n        \"database\": \"data_entities\",\n        \"table\": \"persons_schema.persons_2\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}"
+									"raw": "{\n  \"input\": {\n    \"postgres\": {\n      \"database\": \"data_entities\",\n      \"table\": \"persons_schema.persons\"\n    }\n  },\n  \"output\": {\n    \"postgres\": {\n      \"database\": \"data_entities\",\n      \"table\": \"persons_schema.persons_2\"\n    }\n  },\n  \"save-mode\": \"append\"\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/route",
@@ -2166,7 +2166,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"postgres\",\n        \"database\": \"data_entities\",\n        \"table\": \"persons_schema.persons\"\n    },\n    \"output\": {\n        \"type\": \"cassandra\",\n        \"keyspace\": \"data_entities\",\n        \"table\": \"persons\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}"
+									"raw": "{\n  \"input\": {\n    \"postgres\": {\n      \"database\": \"data_entities\",\n      \"table\": \"persons_schema.persons\"\n    }\n  },\n  \"output\": {\n    \"cassandra\": {\n      \"keyspace\": \"data_entities\",\n      \"table\": \"persons\"\n    }\n  },\n  \"save-mode\": \"append\"\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/route",
@@ -2201,7 +2201,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"postgres\",\n        \"database\": \"data_entities\",\n        \"table\": \"persons_schema.persons\"\n    },\n    \"output\": {\n        \"type\": \"elasticsearch\",\n        \"index\": \"persons-index-4\",\n        \"bulk-enabled\": false\n    }\n  }\n}"
+									"raw": "{\n  \"input\": {\n    \"postgres\": {\n      \"database\": \"data_entities\",\n      \"table\": \"persons_schema.persons\"\n    }\n  },\n  \"output\": {\n    \"elasticsearch\": {\n      \"index\": \"persons-index-4\",\n      \"bulk-enabled\": false\n    }\n  }\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/route",
@@ -2241,7 +2241,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"cassandra\",\n        \"keyspace\": \"data_entities\",\n        \"table\": \"persons\"\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"parquet\"\n        },\n        \"path\": \"/app/data/parquet/output\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}"
+									"raw": "{\n  \"input\": {\n    \"cassandra\": {\n      \"keyspace\": \"data_entities\",\n      \"table\": \"persons\"\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"/app/data/parquet/output\",\n      \"format\": \"parquet\"\n    }\n  },\n  \"save-mode\": \"append\"\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/route",
@@ -2271,7 +2271,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"cassandra\",\n        \"keyspace\": \"data_entities\",\n        \"table\": \"persons\"\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"json\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/json/output\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}"
+									"raw": "{\n  \"input\": {\n    \"cassandra\": {\n      \"keyspace\": \"data_entities\",\n      \"table\": \"persons\"\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/json/output\",\n      \"format\": \"json\"\n    }\n  },\n  \"save-mode\": \"append\"\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/route",
@@ -2301,7 +2301,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"cassandra\",\n        \"keyspace\": \"data_entities\",\n        \"table\": \"persons\"\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"json\"\n        },\n        \"path\": \"hdfs://localhost:9000/data/json/output\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}"
+									"raw": "{\n  \"input\": {\n    \"cassandra\": {\n      \"keyspace\": \"data_entities\",\n      \"table\": \"persons\"\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"hdfs://localhost:9000/data/json/output\",\n      \"format\": \"json\"\n    }\n  },\n  \"save-mode\": \"append\"\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/route",
@@ -2336,7 +2336,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"cassandra\",\n        \"keyspace\": \"data_entities\",\n        \"table\": \"persons\"\n    },\n    \"output\": {\n        \"type\": \"kafka\",\n        \"topic\": \"file_to_kafka_local_1\",\n        \"kafka-mode\": {\n            \"type\": \"pure-kafka-producer\",\n            \"brokers\" : \"localhost:9092\"\n        }\n    }\n  }\n}"
+									"raw": "{\n  \"input\": {\n    \"cassandra\": {\n      \"keyspace\": \"data_entities\",\n      \"table\": \"persons\"\n    }\n  },\n  \"output\": {\n    \"kafka\": {\n      \"topic\": \"file_to_kafka_local_1\",\n      \"mode\": {\n        \"pure-kafka-producer\": \"localhost:9092\"\n      }\n    }\n  }\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/route",
@@ -2366,7 +2366,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"cassandra\",\n        \"keyspace\": \"data_entities\",\n        \"table\": \"persons\"\n    },\n    \"output\": {\n        \"type\": \"kafka\",\n        \"topic\": \"file_to_kafka_local_1\",\n        \"kafka-mode\": {\n            \"type\": \"spark-kafka-plugin-producer\",\n            \"brokers\" : \"localhost:9092\"\n        }\n    }\n  }\n}"
+									"raw": "{\n  \"input\": {\n    \"cassandra\": {\n      \"keyspace\": \"data_entities\",\n      \"table\": \"persons\"\n    }\n  },\n  \"output\": {\n    \"kafka\": {\n      \"topic\": \"file_to_kafka_local_1\",\n      \"mode\": {\n        \"spark-kafka-plugin-producer\": \"localhost:9092\"\n      }\n    }\n  }\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/route",
@@ -2401,7 +2401,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"cassandra\",\n        \"keyspace\": \"data_entities\",\n        \"table\": \"persons\"\n    },\n    \"output\": {\n        \"type\": \"postgres\",\n        \"database\": \"data_entities\",\n        \"table\": \"persons_schema.persons\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}"
+									"raw": "{\n  \"input\": {\n    \"cassandra\": {\n      \"keyspace\": \"data_entities\",\n      \"table\": \"persons\"\n    }\n  },\n  \"output\": {\n    \"postgres\": {\n      \"database\": \"data_entities\",\n      \"table\": \"persons_schema.persons\"\n    }\n  },\n  \"save-mode\": \"append\"\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/route",
@@ -2436,7 +2436,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"cassandra\",\n        \"keyspace\": \"data_entities\",\n        \"table\": \"persons\"\n    },\n    \"output\": {\n        \"type\": \"cassandra\",\n        \"keyspace\": \"data_entities\",\n        \"table\": \"persons_2\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}"
+									"raw": "{\n  \"input\": {\n    \"cassandra\": {\n      \"keyspace\": \"data_entities\",\n      \"table\": \"persons\"\n    }\n  },\n  \"output\": {\n    \"cassandra\": {\n      \"keyspace\": \"data_entities\",\n      \"table\": \"persons_2\"\n    }\n  },\n  \"save-mode\": \"append\"\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/route",
@@ -2471,7 +2471,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"cassandra\",\n        \"keyspace\": \"data_entities\",\n        \"table\": \"persons\"\n    },\n    \"output\": {\n        \"type\": \"elasticsearch\",\n        \"index\": \"persons-index-4\",\n        \"bulk-enabled\": true\n    }\n  }\n}"
+									"raw": "{\n  \"input\": {\n    \"cassandra\": {\n      \"keyspace\": \"data_entities\",\n      \"table\": \"persons\"\n    }\n  },\n  \"output\": {\n    \"elasticsearch\": {\n      \"index\": \"persons-index-4\",\n      \"bulk-enabled\": true\n    }\n  }\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/route",
@@ -2535,7 +2535,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"elasticsearch\",\n        \"index\": \"persons-index\",\n        \"bulk-enabled\": false,\n        \"search-query\": {\n            \"type\": \"bool-match-phrase-query\",\n            \"bool-filter\": {\n                \"type\": \"must\"\n            },\n            \"fields\": [\n                {\n                \"name\": \"last_name\",\n                \"value\": \"Altham\"\n                },\n                {\n                \"name\": \"gender\",\n                \"value\": \"Male\"\n                }\n            ]\n        }\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"json\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/output\"\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"elasticsearch\": {\n      \"index\": \"persons-index\",\n      \"bulk-enabled\": false,\n      \"search-query\": {\n        \"bool-match-phrase\": {\n          \"bool-filter\": \"must\",\n          \"fields\": [\n            {\n              \"field\": \"last_name\",\n              \"value\": \"Altham\"\n            },\n            {\n              \"field\": \"gender\",\n              \"value\": \"Male\"\n            }\n          ]\n        }\n      }\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/output\",\n      \"format\": \"json\"\n    }\n  },\n  \"storage\": \"local\",\n  \"save-mode\": \"append\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -2570,7 +2570,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"elasticsearch\",\n        \"index\": \"persons-index\",\n        \"bulk-enabled\": false,\n        \"search-query\": {\n            \"type\": \"common-terms-query\",\n            \"field\": {\n                \"name\": \"gender\",\n                \"value\": \"Male\"\n            }\n        }\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"json\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/output\"\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"elasticsearch\": {\n      \"index\": \"persons-index\",\n      \"bulk-enabled\": false,\n      \"search-query\": {\n        \"common-terms\": {\n          \"field\": \"gender\",\n          \"value\": \"Male\"\n        }\n      }\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/output\",\n      \"format\": \"json\"\n    }\n  },\n  \"storage\": \"local\",\n  \"save-mode\": \"append\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -2605,7 +2605,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"elasticsearch\",\n        \"index\": \"persons-index\",\n        \"bulk-enabled\": false,\n        \"search-query\": {\n            \"type\": \"exists-query\",\n            \"field-name\": \"last_name\"\n        }\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"json\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/output\"\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"elasticsearch\": {\n      \"index\": \"persons-index\",\n      \"bulk-enabled\": false,\n      \"search-query\": {\n        \"exists\": \"last_name\"\n      }\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/output\",\n      \"format\": \"json\"\n    }\n  },\n  \"storage\": \"local\",\n  \"save-mode\": \"append\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -2640,7 +2640,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"elasticsearch\",\n        \"index\": \"persons-index-7\",\n        \"bulk-enabled\": false,\n        \"search-query\": {\n            \"type\": \"ids-query\",\n            \"ids\": [\"wcOPfnsBllGEOdBS7-HB\", \"zMOPfnsBllGEOdBS8OGr\", \"zsOPfnsBllGEOdBS8OHM\"]\n        }\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"json\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/output\"\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"elasticsearch\": {\n      \"index\": \"persons-index-7\",\n      \"bulk-enabled\": false,\n      \"search-query\": {\n        \"ids\": [\n          \"wcOPfnsBllGEOdBS7-HB\",\n          \"zMOPfnsBllGEOdBS8OGr\",\n          \"zsOPfnsBllGEOdBS8OHM\"\n        ]\n      }\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/output\",\n      \"format\": \"json\"\n    }\n  },\n  \"storage\": \"local\",\n  \"save-mode\": \"append\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -2675,7 +2675,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"elasticsearch\",\n        \"index\": \"persons-index\",\n        \"bulk-enabled\": false,\n        \"search-query\": {\n            \"type\": \"match-all-query\"\n        }\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"json\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/output\"\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"elasticsearch\": {\n      \"index\": \"persons-index\",\n      \"bulk-enabled\": false,\n      \"search-query\": \"match-all\"\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/output\",\n      \"format\": \"json\"\n    }\n  },\n  \"storage\": \"local\",\n  \"save-mode\": \"append\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -2710,7 +2710,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"elasticsearch\",\n        \"index\": \"persons-index\",\n        \"bulk-enabled\": false,\n        \"search-query\": {\n            \"type\": \"match-query\",\n            \"field\": {\n                \"name\": \"last_name\",\n                \"value\": \"Altham\"\n            }\n        }\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"json\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/output\"\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"elasticsearch\": {\n      \"index\": \"persons-index\",\n      \"bulk-enabled\": false,\n      \"search-query\": {\n        \"match\": {\n          \"field\": \"last_name\",\n          \"value\": \"Altham\"\n        }\n      }\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/output\",\n      \"format\": \"json\"\n    }\n  },\n  \"storage\": \"local\",\n  \"save-mode\": \"append\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -2745,7 +2745,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"elasticsearch\",\n        \"index\": \"persons-index\",\n        \"bulk-enabled\": false,\n        \"search-query\": {\n            \"type\": \"more-like-this-query\",\n            \"like-fields\": {\n                \"fields\": [\"last_name\", \"first_name\", \"gender\"],\n                \"like-texts\": [\"Neighbour\", \"Reynold\", \"Male\"]\n            }\n        }\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"json\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/output\"\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"elasticsearch\": {\n      \"index\": \"persons-index\",\n      \"bulk-enabled\": false,\n      \"search-query\": {\n        \"more-like-this\": {\n          \"fields\": [\n            \"last_name\",\n            \"first_name\",\n            \"gender\"\n          ],\n          \"like-texts\": [\n            \"Neighbour\",\n            \"Reynold\",\n            \"Male\"\n          ]\n        }\n      }\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/output\",\n      \"format\": \"json\"\n    }\n  },\n  \"storage\": \"local\",\n  \"save-mode\": \"append\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -2780,7 +2780,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"elasticsearch\",\n        \"index\": \"persons-index\",\n        \"bulk-enabled\": false,\n        \"search-query\": {\n            \"type\": \"multi-match-query\",\n            \"values\": [\"Neighbour\", \"Reynold\", \"Male\"]\n        }\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"json\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/output\"\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"elasticsearch\": {\n      \"index\": \"persons-index\",\n      \"bulk-enabled\": false,\n      \"search-query\": {\n        \"multi-match\": [\n          \"Neighbour\",\n          \"Reynold\",\n          \"Male\"\n        ]\n      }\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/output\",\n      \"format\": \"json\"\n    }\n  },\n  \"storage\": \"local\",\n  \"save-mode\": \"append\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -2815,7 +2815,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"elasticsearch\",\n        \"index\": \"persons-index\",\n        \"bulk-enabled\": false,\n        \"search-query\": {\n            \"type\": \"prefix-query\",\n            \"prefix\": {\n                \"field-name\": \"gender\",\n                \"value\": \"Female\"\n            }\n        }\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"json\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/output\"\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"elasticsearch\": {\n      \"index\": \"persons-index\",\n      \"bulk-enabled\": false,\n      \"search-query\": {\n        \"prefix\": {\n          \"field\": \"gender\",\n          \"value\": \"Female\"\n        }\n      }\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/output\",\n      \"format\": \"json\"\n    }\n  },\n  \"storage\": \"local\",\n  \"save-mode\": \"append\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -2850,7 +2850,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"elasticsearch\",\n        \"index\": \"persons-index\",\n        \"bulk-enabled\": false,\n        \"search-query\": {\n            \"type\": \"query-string-query\",\n            \"query\": \"(Greson) OR (Meardon)\"\n        }\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"json\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/output\"\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"elasticsearch\": {\n      \"index\": \"persons-index\",\n      \"bulk-enabled\": false,\n      \"search-query\": {\n        \"query-string\": \"(Greson) OR (Meardon)\"\n      }\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/output\",\n      \"format\": \"json\"\n    }\n  },\n  \"storage\": \"local\",\n  \"save-mode\": \"append\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -2885,7 +2885,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"elasticsearch\",\n        \"index\": \"persons-index\",\n        \"bulk-enabled\": false,\n        \"search-query\": {\n            \"type\": \"range-query\",\n            \"range-field\": {\n                \"range-type\": {\n                \"type\": \"float-range\"\n                },\n                \"name\": \"id\",\n                \"lte\": \"9\",\n                \"gte\": \"7\"\n            }\n        }\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"json\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/output\"\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"elasticsearch\": {\n      \"index\": \"persons-index\",\n      \"bulk-enabled\": false,\n      \"search-query\": {\n        \"range\": {\n          \"field\": \"id\",\n          \"range-type\": \"float\",\n          \"lte\": \"9\",\n          \"gte\": \"7\"\n        }\n      }\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/output\",\n      \"format\": \"json\"\n    }\n  },\n  \"storage\": \"local\",\n  \"save-mode\": \"append\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -2920,7 +2920,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"elasticsearch\",\n        \"index\": \"persons-index\",\n        \"bulk-enabled\": false,\n        \"search-query\": {\n            \"type\": \"regex-query\",\n            \"field\": {\n                \"name\": \"gender\",\n                \"value\": \"M.*e\"\n            }\n        }\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"json\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/output\"\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"elasticsearch\": {\n      \"index\": \"persons-index\",\n      \"bulk-enabled\": false,\n      \"search-query\": {\n        \"regex\": {\n          \"field\": \"gender\",\n          \"value\": \"M.*e\"\n        }\n      }\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/output\",\n      \"format\": \"json\"\n    }\n  },\n  \"storage\": \"local\",\n  \"save-mode\": \"append\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -2955,7 +2955,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"elasticsearch\",\n        \"index\": \"persons-index\",\n        \"bulk-enabled\": false,\n        \"search-query\": {\n            \"type\": \"simple-string-query\",\n            \"query\": \"Altham\"\n        }\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"json\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/output\"\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"elasticsearch\": {\n      \"index\": \"persons-index\",\n      \"bulk-enabled\": false,\n      \"search-query\": {\n        \"simple-string\": \"Altham\"\n      }\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/output\",\n      \"format\": \"json\"\n    }\n  },\n  \"storage\": \"local\",\n  \"save-mode\": \"append\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -2990,7 +2990,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"elasticsearch\",\n        \"index\": \"persons-index\",\n        \"bulk-enabled\": false,\n        \"search-query\": {\n            \"type\": \"term-query\",\n            \"field\": {\n                \"name\": \"gender\",\n                \"value\": \"Male\"\n            }\n        }\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"json\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/output\"\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"elasticsearch\": {\n      \"index\": \"persons-index\",\n      \"bulk-enabled\": false,\n      \"search-query\": {\n        \"term\": {\n          \"field\": \"gender\",\n          \"value\": \"Male\"\n        }\n      }\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/output\",\n      \"format\": \"json\"\n    }\n  },\n  \"storage\": \"local\",\n  \"save-mode\": \"append\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -3025,7 +3025,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"elasticsearch\",\n        \"index\": \"persons-index\",\n        \"bulk-enabled\": false,\n        \"search-query\": {\n            \"type\": \"terms-query\",\n            \"field\": {\n                \"name\": \"gender\",\n                \"values\": [\"Male\", \"Female\"]\n            }\n        }\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"json\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/output\"\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"elasticsearch\": {\n      \"index\": \"persons-index\",\n      \"bulk-enabled\": false,\n      \"search-query\": {\n        \"terms\": {\n          \"field\": \"gender\",\n          \"values\": [\n            \"Male\",\n            \"Female\"\n          ]\n        }\n      }\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/output\",\n      \"format\": \"json\"\n    }\n  },\n  \"storage\": \"local\",\n  \"save-mode\": \"append\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -3060,7 +3060,7 @@
 										],
 										"body": {
 											"mode": "raw",
-											"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"elasticsearch\",\n        \"index\": \"persons-index\",\n        \"bulk-enabled\": false,\n        \"search-query\": {\n            \"type\": \"wildcard-query\",\n            \"field\": {\n                \"name\": \"last_name\",\n                \"value\": \"A*m\"\n            }\n        }\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"json\"\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/output\"\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}"
+											"raw": "{\n  \"input\": {\n    \"elasticsearch\": {\n      \"index\": \"persons-index\",\n      \"bulk-enabled\": false,\n      \"search-query\": {\n        \"wildcard\": {\n          \"field\": \"last_name\",\n          \"value\": \"A*m\"\n        }\n      }\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/output\",\n      \"format\": \"json\"\n    }\n  },\n  \"storage\": \"local\",\n  \"save-mode\": \"append\"\n}"
 										},
 										"url": {
 											"raw": "http://localhost:5555/conversion/route",
@@ -3097,7 +3097,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"elasticsearch\",\n        \"index\": \"persons-index-7\",\n        \"bulk-enabled\": true,\n        \"search-query\": {\n            \"type\": \"ids-query\",\n            \"ids\": [\"wcOPfnsBllGEOdBS7-HB\", \"zMOPfnsBllGEOdBS8OGr\", \"zsOPfnsBllGEOdBS8OHM\"]\n        }\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"parquet\",\n            \"compression\": {\n                \"type\": \"snappy\"\n            }\n        },\n        \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/parquet/output\"\n    },\n    \"storage\": {\n        \"type\": \"local\"\n    },\n    \"save-mode\": {\n        \"type\": \"overwrite\"\n    }\n  }\n}"
+									"raw": "{\n  \"input\": {\n    \"elasticsearch\": {\n      \"index\": \"persons-index-7\",\n      \"bulk-enabled\": true,\n      \"search-query\": {\n        \"ids\": [\n          \"wcOPfnsBllGEOdBS7-HB\",\n          \"zMOPfnsBllGEOdBS8OGr\",\n          \"zsOPfnsBllGEOdBS8OHM\"\n        ]\n      }\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"/home/ghazi/workspace/data-highway/src/test/resources/data/parquet/output\",\n      \"format\": {\n        \"parquet\": {\n          \"compression\": \"snappy\"\n        }\n      }\n    }\n  },\n  \"storage\": \"local\",\n  \"save-mode\": \"overwrite\"\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/route",
@@ -3127,7 +3127,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"elasticsearch\",\n        \"index\": \"persons-index-7\",\n        \"bulk-enabled\": true,\n        \"search-query\": {\n            \"type\": \"ids-query\",\n            \"ids\": [\"wcOPfnsBllGEOdBS7-HB\", \"zMOPfnsBllGEOdBS8OGr\", \"zsOPfnsBllGEOdBS8OHM\"]\n        }\n    },\n    \"output\": {\n        \"type\": \"file\",\n        \"data-type\": {\n            \"type\": \"csv\",\n            \"infer-schema\": true,\n            \"header\": true,\n            \"separator\": \";\"\n        },\n        \"path\": \"hdfs://localhost:9000/data/csv/output\"\n    },\n    \"storage\": {\n        \"type\": \"hdfs\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}"
+									"raw": "{\n  \"input\": {\n    \"elasticsearch\": {\n      \"index\": \"persons-index-7\",\n      \"bulk-enabled\": true,\n      \"search-query\": {\n        \"ids\": [\n          \"wcOPfnsBllGEOdBS7-HB\",\n          \"zMOPfnsBllGEOdBS8OGr\",\n          \"zsOPfnsBllGEOdBS8OHM\"\n        ]\n      }\n    }\n  },\n  \"output\": {\n    \"file\": {\n      \"path\": \"hdfs://localhost:9000/data/csv/output\",\n      \"format\": {\n        \"csv\": {\n          \"infer-schema\": true,\n          \"header\": true,\n          \"separator\": \";\"\n        }\n      }\n    }\n  },\n  \"storage\": \"hdfs\",\n  \"save-mode\": \"append\"\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/route",
@@ -3162,7 +3162,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"elasticsearch\",\n        \"index\": \"persons-index-7\",\n        \"bulk-enabled\": false,\n        \"search-query\": {\n            \"type\": \"ids-query\",\n            \"ids\": [\"wcOPfnsBllGEOdBS7-HB\", \"zMOPfnsBllGEOdBS8OGr\", \"zsOPfnsBllGEOdBS8OHM\"]\n        }\n    },\n    \"output\": {\n        \"type\": \"kafka\",\n        \"topic\": \"file_to_kafka_local_1\",\n        \"kafka-mode\": {\n            \"type\": \"pure-kafka-producer\",\n            \"brokers\" : \"localhost:9092\"\n        }\n    }\n  }\n}"
+									"raw": "{\n  \"input\": {\n    \"elasticsearch\": {\n      \"index\": \"persons-index-7\",\n      \"bulk-enabled\": false,\n      \"search-query\": {\n        \"ids\": [\n          \"wcOPfnsBllGEOdBS7-HB\",\n          \"zMOPfnsBllGEOdBS8OGr\",\n          \"zsOPfnsBllGEOdBS8OHM\"\n        ]\n      }\n    }\n  },\n  \"output\": {\n    \"kafka\": {\n      \"topic\": \"file_to_kafka_local_1\",\n      \"mode\": {\n        \"pure-kafka-producer\": \"localhost:9092\"\n      }\n    }\n  }\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/route",
@@ -3192,7 +3192,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"elasticsearch\",\n        \"index\": \"persons-index-7\",\n        \"bulk-enabled\": false,\n        \"search-query\": {\n            \"type\": \"ids-query\",\n            \"ids\": [\"wcOPfnsBllGEOdBS7-HB\", \"zMOPfnsBllGEOdBS8OGr\", \"zsOPfnsBllGEOdBS8OHM\"]\n        }\n    },\n    \"output\": {\n        \"type\": \"kafka\",\n        \"topic\": \"file_to_kafka_local_1\",\n        \"kafka-mode\": {\n            \"type\": \"spark-kafka-plugin-producer\",\n            \"brokers\" : \"localhost:9092\"\n        }\n    }\n  }\n}"
+									"raw": "{\n  \"input\": {\n    \"elasticsearch\": {\n      \"index\": \"persons-index-7\",\n      \"bulk-enabled\": false,\n      \"search-query\": {\n        \"ids\": [\n          \"wcOPfnsBllGEOdBS7-HB\",\n          \"zMOPfnsBllGEOdBS8OGr\",\n          \"zsOPfnsBllGEOdBS8OHM\"\n        ]\n      }\n    }\n  },\n  \"output\": {\n    \"kafka\": {\n      \"topic\": \"file_to_kafka_local_1\",\n      \"mode\": {\n        \"spark-kafka-plugin-producer\": \"localhost:9092\"\n      }\n    }\n  }\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/route",
@@ -3227,7 +3227,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"elasticsearch\",\n        \"index\": \"persons-index-7\",\n        \"bulk-enabled\": false,\n        \"search-query\": {\n            \"type\": \"ids-query\",\n            \"ids\": [\"wcOPfnsBllGEOdBS7-HB\", \"zMOPfnsBllGEOdBS8OGr\", \"zsOPfnsBllGEOdBS8OHM\"]\n        }\n    },\n    \"output\": {\n        \"type\": \"postgres\",\n        \"database\": \"data_entities\",\n        \"table\": \"persons_schema.persons_stringified\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}"
+									"raw": "{\n  \"input\": {\n    \"elasticsearch\": {\n      \"index\": \"persons-index-7\",\n      \"bulk-enabled\": false,\n      \"search-query\": {\n        \"ids\": [\n          \"wcOPfnsBllGEOdBS7-HB\",\n          \"zMOPfnsBllGEOdBS8OGr\",\n          \"zsOPfnsBllGEOdBS8OHM\"\n        ]\n      }\n    }\n  },\n  \"output\": {\n    \"postgres\": {\n      \"database\": \"data_entities\",\n      \"table\": \"persons_schema.persons_stringified\"\n    }\n  },\n  \"save-mode\": \"append\"\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/route",
@@ -3262,7 +3262,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"elasticsearch\",\n        \"index\": \"persons-index-7\",\n        \"bulk-enabled\": false,\n        \"search-query\": {\n            \"type\": \"ids-query\",\n            \"ids\": [\"wcOPfnsBllGEOdBS7-HB\", \"zMOPfnsBllGEOdBS8OGr\", \"zsOPfnsBllGEOdBS8OHM\"]\n        }\n    },\n    \"output\": {\n        \"type\": \"cassandra\",\n        \"keyspace\": \"data_entities\",\n        \"table\": \"persons\"\n    },\n    \"save-mode\": {\n        \"type\": \"append\"\n    }\n  }\n}"
+									"raw": "{\n  \"input\": {\n    \"elasticsearch\": {\n      \"index\": \"persons-index-7\",\n      \"bulk-enabled\": false,\n      \"search-query\": {\n        \"ids\": [\n          \"wcOPfnsBllGEOdBS7-HB\",\n          \"zMOPfnsBllGEOdBS8OGr\",\n          \"zsOPfnsBllGEOdBS8OHM\"\n        ]\n      }\n    }\n  },\n  \"output\": {\n    \"cassandra\": {\n      \"keyspace\": \"data_entities\",\n      \"table\": \"persons\"\n    }\n  },\n  \"save-mode\": \"append\"\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/route",
@@ -3297,7 +3297,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"route\": {\n    \"input\": {\n        \"type\": \"elasticsearch\",\n        \"index\": \"persons-index-7\",\n        \"bulk-enabled\": false,\n        \"search-query\": {\n            \"type\": \"ids-query\",\n            \"ids\": [\"wcOPfnsBllGEOdBS7-HB\", \"zMOPfnsBllGEOdBS8OGr\", \"zsOPfnsBllGEOdBS8OHM\"]\n        }\n    },\n    \"output\": {\n        \"type\": \"elasticsearch\",\n        \"index\": \"persons-index-10\",\n        \"bulk-enabled\": false\n    }\n  }\n}"
+									"raw": "{\n  \"input\": {\n    \"elasticsearch\": {\n      \"index\": \"persons-index-7\",\n      \"bulk-enabled\": false,\n      \"search-query\": {\n        \"ids\": [\n          \"wcOPfnsBllGEOdBS7-HB\",\n          \"zMOPfnsBllGEOdBS8OGr\",\n          \"zsOPfnsBllGEOdBS8OHM\"\n        ]\n      }\n    }\n  },\n  \"output\": {\n    \"elasticsearch\": {\n      \"index\": \"persons-index-10\",\n      \"bulk-enabled\": false\n    }\n  }\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/route",
@@ -3332,7 +3332,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"query\": {\n    \"type\": \"elastic-ops\",\n    \"operation\": {\n      \"type\": \"index-creation\",\n      \"index-name\": \"persons-index-12\",\n      \"mapping\": \"{ \\\"properties\\\":{\\\"id\\\":{\\\"type\\\":\\\"float\\\"},\\\"first_name\\\":{\\\"type\\\":\\\"text\\\"},\\\"last_name\\\":{\\\"type\\\":\\\"text\\\"},\\\"gender\\\":{\\\"type\\\":\\\"keyword\\\"},\\\"email\\\":{\\\"type\\\":\\\"text\\\"},\\\"ip_address\\\":{\\\"type\\\":\\\"keyword\\\"}}}\"   \n    }\n  }\n}"
+									"raw": "{\n  \"index-creation\": {\n    \"index\": \"persons-index-12\",\n    \"mapping\": {\n      \"properties\": {\n        \"id\": {\n          \"type\": \"float\"\n        },\n        \"first_name\": {\n          \"type\": \"text\"\n        },\n        \"last_name\": {\n          \"type\": \"text\"\n        },\n        \"gender\": {\n          \"type\": \"keyword\"\n        },\n        \"email\": {\n          \"type\": \"text\"\n        },\n        \"ip_address\": {\n          \"type\": \"keyword\"\n        }\n      }\n    }\n  }\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/query",
@@ -3362,7 +3362,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"query\": {\n    \"type\": \"elastic-ops\",\n    \"operation\": {\n      \"type\": \"index-mapping\",\n      \"index-name\": \"persons-index-4\",\n      \"mapping\": \"{ \\\"properties\\\":{\\\"id\\\":{\\\"type\\\":\\\"float\\\"},\\\"first_name\\\":{\\\"type\\\":\\\"text\\\"},\\\"last_name\\\":{\\\"type\\\":\\\"text\\\"},\\\"gender\\\":{\\\"type\\\":\\\"keyword\\\"},\\\"email\\\":{\\\"type\\\":\\\"text\\\"},\\\"ip_address\\\":{\\\"type\\\":\\\"keyword\\\"}}}\"    \n      }\n  }\n}"
+									"raw": "{\n  \"index-mapping\": {\n    \"index\": \"persons-index-4\",\n    \"mapping\": {\n      \"properties\": {\n        \"id\": {\n          \"type\": \"float\"\n        },\n        \"first_name\": {\n          \"type\": \"text\"\n        },\n        \"last_name\": {\n          \"type\": \"text\"\n        },\n        \"gender\": {\n          \"type\": \"keyword\"\n        },\n        \"email\": {\n          \"type\": \"text\"\n        },\n        \"ip_address\": {\n          \"type\": \"keyword\"\n        }\n      }\n    }\n  }\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/query",
@@ -3392,7 +3392,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"query\": {\n    \"type\": \"elastic-ops\",\n    \"operation\": {\n      \"type\": \"index-deletion\",\n      \"index-name\": \"persons-index-12\"\n    }\n  }\n}"
+									"raw": "{\n  \"index-deletion\": \"persons-index-12\"\n}"
 								},
 								"url": {
 									"raw": "http://localhost:5555/conversion/query",

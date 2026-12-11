@@ -40,21 +40,4 @@ case class ConfigLoader() {
         throw new RuntimeException(s"Error when trying to load configuration : ${errors.toList.mkString("\n")}")
     }
   }
-
-  /**
-    * Loads Config class from string configuration
-    *
-    * @param param The configuration parameter name to be extracted
-    * @param confAsString The configuration as string
-    * @tparam T The Config class that maps with @param parameter
-    * @return The Config class
-    */
-  def loadConfigsFromString[T: ConfigReader](param: String, confAsString: String): T = {
-    implicit val offsetConvert: ConfigReader[LogLevel] = deriveEnumerationReader[LogLevel]
-    ConfigSource.string(confAsString).at(param).load[T] match {
-      case Right(config) => config
-      case Left(thr) =>
-        throw new RuntimeException(s"Error when trying to load configuration : ${thr.toList.mkString("\n")}")
-    }
-  }
 }
