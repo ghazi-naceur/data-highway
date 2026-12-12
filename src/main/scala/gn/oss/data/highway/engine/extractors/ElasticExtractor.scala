@@ -74,7 +74,8 @@ class ElasticExtractor[F[_]: Sync: Logger](
       case kafka: Kafka =>
         persistDocs(input, Some(Local), temporaryPath) >>
           kafkaSink.handleKafkaChannel(File(JSON, temporaryPath), kafka, Some(Local))
-      case _ => Sync[F].raiseError(MustNotHaveSaveModeError)
+      // Files and databases take a save mode, and none was given.
+      case _ => Sync[F].raiseError(MustHaveSaveModeError)
     }
 
   private def withSaveMode(
@@ -91,7 +92,8 @@ class ElasticExtractor[F[_]: Sync: Logger](
       case database @ (_: Cassandra | _: Postgres) =>
         persistDocs(input, Some(Local), temporaryPath) >>
           dbConnectorSink.handleDBConnectorChannel(File(JSON, temporaryPath), database, Some(Local), consistency)
-      case _ => Sync[F].raiseError(MustHaveSaveModeError)
+      // Elasticsearch and Kafka take no save mode, and one was given.
+      case _ => Sync[F].raiseError(MustNotHaveSaveModeError)
     }
 
   /** Every document matching a query. */

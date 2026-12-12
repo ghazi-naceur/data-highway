@@ -58,7 +58,8 @@ class DBConnectorExtractor[F[_]: MonadThrow: Logger](
           tableAsJsonFiles(input, temporary.path) >>
             kafkaSink.handleKafkaChannel(File(JSON, temporary.path), kafka, Some(Local)).void
         }
-      case _ => MonadThrow[F].raiseError(MustNotHaveSaveModeError)
+      // Files and databases take a save mode, and none was given.
+      case _ => MonadThrow[F].raiseError(MustHaveSaveModeError)
     }
   }
 
@@ -70,7 +71,8 @@ class DBConnectorExtractor[F[_]: MonadThrow: Logger](
     val target: F[(DataType, String)] = output match {
       case File(dataType, path)    => MonadThrow[F].pure((dataType, path))
       case database: DBConnector   => MonadThrow[F].pure((table(database), ""))
-      case _                       => MonadThrow[F].raiseError(MustHaveSaveModeError)
+      // Elasticsearch and Kafka take no save mode, and one was given.
+      case _                       => MonadThrow[F].raiseError(MustNotHaveSaveModeError)
     }
     target.flatMap { (dataType, path) =>
       frames.load(table(input), "").flatMap(frames.save(_, dataType, path, consistency.toSaveMode))
