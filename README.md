@@ -25,8 +25,8 @@ In short, **Data Highway** supports the following data flow :
 - Spark 4.0.5
 - Elasticsearch 7.17 or 8.x (tested with 7.17.28 and 8.19.26)
 - Cassandra 4.0.0
-- Kafka 2.8.0
-- PostgreSQL 12.8
+- Kafka 2.1 or later, 4.x included (client 3.9.2: Spark's Kafka connector cannot run on Kafka 4 clients)
+- PostgreSQL 15 or later (tested with 15 and 19; JDBC driver 42.7.15)
 
 ## Table of contents :
 * [A- Getting started](#A--getting-started)

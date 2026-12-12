@@ -58,7 +58,7 @@ val cassandraDriverVersion = "4.19.4"
 // Kafka 3.9 clients also work with Kafka 4 brokers.
 val kafkaVersion = "3.9.2"
 val elastic4sVersion = "8.11.5"
-val postgresVersion = "42.7.15"
+val postgresVersion = "42.7.15" // the JDBC driver; PostgresSpec runs it against PostgreSQL 15 and 19
 val hadoopVersion = "3.4.1" // the Hadoop version Spark 4.0.5 is built against
 val jacksonVersion = "2.18.6" // Spark 4.0.5's Jackson; other libraries must not pull a different one
 val logbackVersion = "1.5.18"
