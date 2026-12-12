@@ -1,6 +1,6 @@
 name := "data-highway"
 
-version := "0.7" // 0.7: new REST JSON format (see README "Request format")
+version := "0.8" // 0.8: Scala 3, cats-effect 3 / http4s 0.23, Kafka 3.9.2, PostgreSQL 15+, JDK 21 Docker images
 
 // Spark 4 runs on Java 17 or 21 (.sdkmanrc pins 21, the version CI uses).
 // Fail at load with a clear message instead of an obscure Spark or sbt error later.
@@ -123,7 +123,8 @@ dependencyOverrides ++= Seq(
 
 // Spark on Java 17+ needs these JDK internals opened (the list spark-submit adds,
 // from org.apache.spark.launcher.JavaModuleOptions). Tests and `run` fork a JVM with them;
-// the Docker/Kubernetes start commands pass the same list through JAVA_TOOL_OPTIONS.
+// the release start.sh (scripts/release/start.sh) and the Docker images (docker/rest/*/Dockerfile, through
+// JAVA_TOOL_OPTIONS) repeat the list: keep them in step.
 val sparkJavaOptions = Seq(
   "-XX:+IgnoreUnrecognizedVMOptions",
   "--add-modules=jdk.incubator.vector",
