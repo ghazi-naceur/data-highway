@@ -49,6 +49,13 @@ trait IntegrationSpec extends TestHelper with BeforeAndAfterAll { this: Suite =>
   /** Runs a route or an operation, giving its error as a `Left`. */
   def route(channel: Channel): Either[Throwable, DataHighwaySuccessResponse] = run(dispatcher(channel))
 
+  /** Runs a route that must fail, and gives the error's message. */
+  def refused(channel: Channel): String =
+    route(channel) match {
+      case Left(error)     => String.valueOf(error.getMessage)
+      case Right(response) => throw new AssertionError(s"Expected the route to fail, but it answered $response")
+    }
+
   override def beforeAll(): Unit = {
     super.beforeAll()
     Servers.start()

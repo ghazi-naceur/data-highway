@@ -36,13 +36,6 @@ class CassandraRoutesSpec extends AnyFlatSpec with Matchers with IntegrationSpec
     rows(cassandraTable(source)) shouldBe peopleRows
   }
 
-  /** Runs a route that must be refused, and gives the error's message. */
-  private def refused(route: Route): String =
-    this.route(route) match {
-      case Left(error)     => error.getMessage
-      case Right(response) => fail(s"Expected the route to be refused, but it answered $response")
-    }
-
   private def postgresTable(table: String) = run(routeFrames.load(PostgresDB("postgres", table), "")).toOption.get
 
   /** The first `n` people, in a new Cassandra table. */

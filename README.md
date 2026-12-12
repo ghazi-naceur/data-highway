@@ -269,7 +269,7 @@ A complete route, reading CSV files and writing them as Parquet:
 | `input`     | an [input or output](#inputs-and-outputs)                      | always                                                                 |
 | `output`    | an [input or output](#inputs-and-outputs)                      | always                                                                 |
 | `storage`   | `"local"` (local file system) or `"hdfs"`                      | by routes that read or write files: the [samples](#C--samples) show which |
-| `save-mode` | `"overwrite"`, `"append"`, `"error-if-exists"` or `"ignore"`   | by routes that write files or database tables                          |
+| `save-mode` | `"overwrite"`, `"append"`, `"error-if-exists"` or `"ignore"`   | by routes that write files or database tables; refused by routes to Elasticsearch or Kafka |
 
 ### Inputs and outputs
 

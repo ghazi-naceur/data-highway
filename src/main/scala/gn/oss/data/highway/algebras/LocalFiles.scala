@@ -5,7 +5,7 @@ import cats.syntax.all.*
 import gn.oss.data.highway.models.XLSX
 import org.apache.commons.io.FileUtils
 
-import java.io.{File, FileWriter}
+import java.io.{File, FileNotFoundException, FileWriter}
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import scala.annotation.tailrec
@@ -79,7 +79,11 @@ object LocalFiles {
             folders(tail ++ directories, if (entries.size == directories.size) found else head :: found)
           case Nil => found
         }
-      F.blocking(folders(List(new File(path)), Nil).map(_.getPath).reverse)
+      F.blocking {
+        val root = new File(path)
+        if (!root.isDirectory) throw new FileNotFoundException(s"The input folder '$path' doesn't exist or isn't a folder.")
+        folders(List(root), Nil).map(_.getPath).reverse
+      }
     }
 
     def filterNonEmptyFolders(folders: List[String]): F[List[String]] =

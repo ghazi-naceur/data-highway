@@ -10,7 +10,7 @@ import gn.oss.data.highway.engine.converter.FileConverter
 import gn.oss.data.highway.engine.extractors.{DBConnectorExtractor, ElasticExtractor, KafkaExtractor}
 import gn.oss.data.highway.engine.ops.{ElasticAdminOps, KafkaAdminOps}
 import gn.oss.data.highway.engine.sinks.{DBConnectorSink, ElasticSink, KafkaSink}
-import gn.oss.data.highway.models.DataHighwayRuntimeException.RouteError
+import gn.oss.data.highway.models.DataHighwayRuntimeException.{MustNotHaveSaveModeError, RouteError}
 import gn.oss.data.highway.models.{
   Channel,
   DBConnector,
@@ -49,6 +49,8 @@ class Dispatcher[F[_]: MonadThrow: Logger](
           fileConverter.handleChannel(input, output, storage, saveMode)
         case Route(input: File, output: DBConnector, storage, saveMode) =>
           dbConnectorSink.handleDBConnectorChannel(input, output, storage, saveMode)
+        // Elasticsearch and Kafka have no save mode, whatever the input (as for routes from a database).
+        case Route(_: File, _: Elasticsearch | _: Kafka, _, Some(_)) => MonadThrow[F].raiseError(MustNotHaveSaveModeError)
         case Route(input: File, output: Elasticsearch, storage, _) =>
           elasticSink.handleElasticsearchChannel(input, output, storage)
         case Route(input: File, output: Kafka, storage, _) =>

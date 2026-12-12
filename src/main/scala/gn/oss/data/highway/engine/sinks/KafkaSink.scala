@@ -8,6 +8,7 @@ import gn.oss.data.highway.engine.ops.KafkaAdminOps
 import gn.oss.data.highway.models
 import gn.oss.data.highway.models.DataHighwayRuntimeException.{
   KafkaMirrorSupportModeError,
+  KafkaProducerMissingModeError,
   KafkaProducerSupportModeError,
   MustHaveFileSystemError,
   MustHaveSaveModeError
@@ -43,20 +44,21 @@ class KafkaSink[F[_]: Async: Logger](
   /** Publishes every dataset under the input path, moves each to `processed`, then empties the input folder. */
   def handleKafkaChannel(input: models.File, output: Kafka, storage: Option[Storage]): F[DataHighwaySuccessResponse] = {
     val basePath = new File(input.path).getParent
-    storage match {
-      case Some(HDFS) =>
+    (storage, output.kafkaMode) match {
+      case (_, None) => Async[F].raiseError(KafkaProducerMissingModeError) // before any folder is touched
+      case (Some(HDFS), _) =>
         Routes.respond(input, output) {
           hdfs.listFolders(input.path).flatMap(_.traverse_(publishFolder(input.dataType, _, output, basePath, storage))) >>
             hdfs.cleanup(input.path)
         }
-      case Some(Local) =>
+      case (Some(Local), _) =>
         Routes.respond(input, output) {
           local
             .listNonEmptyFoldersRecursively(input.path)
             .flatMap(_.traverse_(publishFolder(input.dataType, _, output, basePath, storage))) >>
             local.cleanup(input.path)
         }
-      case None => Async[F].raiseError(MustHaveFileSystemError)
+      case (None, _) => Async[F].raiseError(MustHaveFileSystemError)
     }
   }
 

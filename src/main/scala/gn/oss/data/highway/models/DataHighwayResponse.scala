@@ -67,6 +67,11 @@ object DataHighwayRuntimeException {
       "This mode is not supported while consuming Kafka topics.",
       s"The supported modes are ${PureKafkaConsumer.getClass}, ${SparkKafkaPluginConsumer.getClass} and ${PureKafkaStreamsConsumer.getClass}."
     )
+  val KafkaProducerMissingModeError: DataHighwayErrorResponse =
+    DataHighwayError(
+      "Publishing to Kafka needs a Kafka producer mode.",
+      s"The supported modes are ${PureKafkaProducer.getClass} and ${SparkKafkaPluginProducer.getClass}."
+    )
   val KafkaConsumerMissingModeError: DataHighwayErrorResponse =
     DataHighwayError(
       "This mode needs a Kafka consumer mode.",
