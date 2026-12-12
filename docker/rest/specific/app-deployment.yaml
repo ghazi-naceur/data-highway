@@ -15,14 +15,8 @@ spec:
         app: data-highway
     spec:
       containers:
-        - command:
-            - java
-            - -cp
-            - /app/jar/data-highway-0.6-rc.jar
-            - gn.oss.data.highway.IOMain
-            - -Dlogback.configurationFile=/app/config/logback.xml
-            - -Dconfig.file=/app/config/application.conf
-          image: data-highway-app:v0.6-rc
+        # The image's entrypoint starts the app with the config files mounted below.
+        - image: data-highway-app:v0.8
           name: bungee-gum
           ports:
             - containerPort: 5555
