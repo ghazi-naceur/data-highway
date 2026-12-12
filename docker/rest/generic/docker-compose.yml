@@ -5,39 +5,38 @@ services:
 
   app:
     build: .
-    image: data-highway-app:v0.6-rc
+    image: data-highway-app:v0.8
     ports:
       - "5555:5555"
     container_name: bungee-gum-app
     volumes:
-      - /home/ghazi/workspace/data-highway/src/test/resources/data/parquet/input:/app/data/parquet/input
-      - /home/ghazi/workspace/data-highway/src/test/resources/data/parquet/output:/app/data/parquet/output
-      - /home/ghazi/workspace/data-highway/src/test/resources/data/parquet/processed:/app/data/parquet/processed
-      - /home/ghazi/workspace/data-highway/src/test/resources/data/orc/input:/app/data/orc/input
-      - /home/ghazi/workspace/data-highway/src/test/resources/data/orc/output:/app/data/orc/output
-      - /home/ghazi/workspace/data-highway/src/test/resources/data/orc/processed:/app/data/orc/processed
-      - /home/ghazi/workspace/data-highway/src/test/resources/data/json/input:/app/data/json/input
-      - /home/ghazi/workspace/data-highway/src/test/resources/data/json/output:/app/data/json/output
-      - /home/ghazi/workspace/data-highway/src/test/resources/data/json/processed:/app/data/json/processed
-      - /home/ghazi/workspace/data-highway/src/test/resources/data/avro/input:/app/data/avro/input
-      - /home/ghazi/workspace/data-highway/src/test/resources/data/avro/output:/app/data/avro/output
-      - /home/ghazi/workspace/data-highway/src/test/resources/data/avro/processed:/app/data/avro/processed
-      - /home/ghazi/workspace/data-highway/src/test/resources/data/csv/input:/app/data/csv/input
-      - /home/ghazi/workspace/data-highway/src/test/resources/data/csv/output:/app/data/csv/output
-      - /home/ghazi/workspace/data-highway/src/test/resources/data/csv/processed:/app/data/csv/processed
-      - /home/ghazi/workspace/data-highway/src/test/resources/data/xlsx/input:/app/data/xlsx/input
-      - /home/ghazi/workspace/data-highway/src/test/resources/data/xlsx/output:/app/data/xlsx/output
-      - /home/ghazi/workspace/data-highway/src/test/resources/data/xlsx/processed:/app/data/xlsx/processed
-      - /home/ghazi/workspace/data-highway/src/test/resources/data/xml/input:/app/data/xml/input
-      - /home/ghazi/workspace/data-highway/src/test/resources/data/xml/output:/app/data/xml/output
-      - /home/ghazi/workspace/data-highway/src/test/resources/data/xml/processed:/app/data/xml/processed
-      - /home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/input:/app/data/elasticsearch/input
-      - /home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/output:/app/data/elasticsearch/output
-      - /home/ghazi/workspace/data-highway/src/test/resources/data/elasticsearch/processed:/app/data/elasticsearch/processed
-      - /home/ghazi/workspace/data-highway/src/test/resources/data/kafka/input:/app/data/kafka/input
-      - /home/ghazi/workspace/data-highway/src/test/resources/data/kafka/output:/app/data/kafka/output
-      - /home/ghazi/workspace/data-highway/src/test/resources/data/kafka/processed:/app/data/kafka/processed
-      - /home/ghazi/workspace/data-highway/src/main/resources/logback.xml:/app/config/logback.xml
-      - /home/ghazi/workspace/data-highway/src/main/resources/application.conf:/app/config/application.conf
+      - ../../../src/test/resources/data/parquet/input:/app/data/parquet/input
+      - ../../../src/test/resources/data/parquet/output:/app/data/parquet/output
+      - ../../../src/test/resources/data/parquet/processed:/app/data/parquet/processed
+      - ../../../src/test/resources/data/orc/input:/app/data/orc/input
+      - ../../../src/test/resources/data/orc/output:/app/data/orc/output
+      - ../../../src/test/resources/data/orc/processed:/app/data/orc/processed
+      - ../../../src/test/resources/data/json/input:/app/data/json/input
+      - ../../../src/test/resources/data/json/output:/app/data/json/output
+      - ../../../src/test/resources/data/json/processed:/app/data/json/processed
+      - ../../../src/test/resources/data/avro/input:/app/data/avro/input
+      - ../../../src/test/resources/data/avro/output:/app/data/avro/output
+      - ../../../src/test/resources/data/avro/processed:/app/data/avro/processed
+      - ../../../src/test/resources/data/csv/input:/app/data/csv/input
+      - ../../../src/test/resources/data/csv/output:/app/data/csv/output
+      - ../../../src/test/resources/data/csv/processed:/app/data/csv/processed
+      - ../../../src/test/resources/data/xlsx/input:/app/data/xlsx/input
+      - ../../../src/test/resources/data/xlsx/output:/app/data/xlsx/output
+      - ../../../src/test/resources/data/xlsx/processed:/app/data/xlsx/processed
+      - ../../../src/test/resources/data/xml/input:/app/data/xml/input
+      - ../../../src/test/resources/data/xml/output:/app/data/xml/output
+      - ../../../src/test/resources/data/xml/processed:/app/data/xml/processed
+      - ../../../src/test/resources/data/elasticsearch/input:/app/data/elasticsearch/input
+      - ../../../src/test/resources/data/elasticsearch/output:/app/data/elasticsearch/output
+      - ../../../src/test/resources/data/elasticsearch/processed:/app/data/elasticsearch/processed
+      - ../../../src/test/resources/data/kafka/input:/app/data/kafka/input
+      - ../../../src/test/resources/data/kafka/output:/app/data/kafka/output
+      - ../../../src/test/resources/data/kafka/processed:/app/data/kafka/processed
+      - ../../../src/main/resources/logback.xml:/app/config/logback.xml
+      - ../../../src/main/resources/application.conf:/app/config/application.conf
     network_mode: "host"
-    entrypoint: ["java", "-cp", "/app/jar/data-highway-${version}.jar", "gn.oss.data.highway.IOMain", "-Dlog4j.configuration=/app/config/logback.xml", "-Dconfig.file=/app/config/application.conf"]

@@ -1,59 +1,22 @@
-FROM ubuntu:18.04
+# Data Highway needs Java 17+ (Spark 4); this image runs it on a Java 21 JRE.
+FROM eclipse-temurin:21-jre
 
-RUN apt-get update && apt-get install --no-install-recommends -y tzdata && \
- apt install --no-install-recommends -y openjdk-8-jdk openjdk-8-jre wget curl
+ARG DATA_HIGHWAY_VERSION=0.8
 
-ARG DATA_HIGHWAY_VERSION=0.6-rc
-RUN mkdir -p /app/config && \
-  mkdir -p /app/data/parquet/input && \
-  mkdir -p /app/data/parquet/output && \
-  mkdir -p /app/data/parquet/processed && \
-  mkdir -p /app/data/avro/input && \
-  mkdir -p /app/data/avro/output && \
-  mkdir -p /app/data/avro/processed && \
-  mkdir -p /app/data/orc/input && \
-  mkdir -p /app/data/orc/output && \
-  mkdir -p /app/data/orc/processed && \
-  mkdir -p /app/data/csv/input && \
-  mkdir -p /app/data/csv/output && \
-  mkdir -p /app/data/csv/processed && \
-  mkdir -p /app/data/json/input && \
-  mkdir -p /app/data/json/output && \
-  mkdir -p /app/data/json/processed && \
-  mkdir -p /app/data/xlsx/input && \
-  mkdir -p /app/data/xlsx/output && \
-  mkdir -p /app/data/xlsx/processed && \
-  mkdir -p /app/data/xml/input && \
-  mkdir -p /app/data/xml/output && \
-  mkdir -p /app/data/xml/processed && \
-  mkdir -p /app/data/kafka/input && \
-  mkdir -p /app/data/kafka/output && \
-  mkdir -p /app/data/kafka/processed && \
-  mkdir -p /app/data/elasticsearch/input && \
-  mkdir -p /app/data/elasticsearch/output && \
-  mkdir -p /app/data/elasticsearch/processed && \
-  mkdir /app/jar
+RUN for kind in parquet avro orc csv json xlsx xml kafka elasticsearch; do \
+      mkdir -p /app/data/$kind/input /app/data/$kind/output /app/data/$kind/processed; \
+    done && \
+    mkdir -p /app/config /app/jar
 
-COPY data-highway-0.6-rc.jar /app/jar
-WORKDIR /app/jar
+# The jar built locally (`sbt assembly`), copied next to this Dockerfile first.
+COPY data-highway-${DATA_HIGHWAY_VERSION}.jar /app/jar/data-highway.jar
 
-# ARG SBT_VERSION=1.4.1
-# RUN  apt-get update  &&  apt-get -y install git && \
-#     mkdir /application && \
-#     cd /application
-#     && \
-#     git clone https://github.com/ghazi-naceur/data-highway.git && \
-#     cd data-highway && \
-#     git branch && \
-#     git fetch --all && \
-#     git checkout feat-enhancing_optimized_route
+# The JDK internals Spark opens on Java 17+ (`sparkJavaOptions` in build.sbt).
+ENV JAVA_TOOL_OPTIONS="-XX:+IgnoreUnrecognizedVMOptions --add-modules=jdk.incubator.vector --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.lang.invoke=ALL-UNNAMED --add-opens=java.base/java.lang.reflect=ALL-UNNAMED --add-opens=java.base/java.io=ALL-UNNAMED --add-opens=java.base/java.net=ALL-UNNAMED --add-opens=java.base/java.nio=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.base/java.util.concurrent=ALL-UNNAMED --add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED --add-opens=java.base/jdk.internal.ref=ALL-UNNAMED --add-opens=java.base/sun.nio.ch=ALL-UNNAMED --add-opens=java.base/sun.nio.cs=ALL-UNNAMED --add-opens=java.base/sun.security.action=ALL-UNNAMED --add-opens=java.base/sun.util.calendar=ALL-UNNAMED -Djdk.reflect.useDirectMethodHandle=false -Dio.netty.tryReflectionSetAccessible=true"
 
-# RUN cd /application/data-highway && \
-#     export PATH="/usr/local/sbt/bin:$PATH" && mkdir -p "/usr/local/sbt" && wget -qO - --no-check-certificate "https://github.com/sbt/sbt/releases/download/v1.5.5/sbt-1.5.5.tgz" | tar xz -C /usr/local/sbt --strip-components=1 && \
-#     sbt sbtVersion && \
-#     sbt clean && \
-#     sbt compile && \
-#     sbt assembly
+WORKDIR /app
+EXPOSE 5555
 
-# RUN mv /application/data-highway/target/scala-2.12/data-highway-${DATA_HIGHWAY_VERSION}.jar /app/jar && \
-#   rm -R /application
+# Mount your application.conf and logback.xml at /app/config. The -D options must come before the class name:
+# after it, Java passes them to the app as arguments and the files are ignored.
+ENTRYPOINT ["java", "-Dconfig.file=/app/config/application.conf", "-Dlogback.configurationFile=/app/config/logback.xml", "-cp", "/app/jar/data-highway.jar", "gn.oss.data.highway.IOMain"]
