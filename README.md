@@ -180,11 +180,15 @@ in your POSTMAN instance. You will find more samples here in this documentation 
 2- Set configurations in the **data-highway/src/main/resources/application.conf** and **data-highway/src/main/resources/logback.xml** files 
 (to be mounted in the next step)
 
-3- Specify your mounted volumes in the `docker-compose.yml` file located under `data-highway/docker/rest/generic` and 
-specify your data-highway version (located in the release file name) :
+3- Specify your mounted volumes in the `docker-compose.yml` file located under `data-highway/docker/rest/generic`
+(relative paths start from that folder) and set the image to your data-highway version (located in the release file name).
+The image builds from that release's jar and runs it on Java 21; mount your `application.conf` and `logback.xml` at `/app/config`:
 ```yaml
   app:
-    build: .
+    build:
+      context: .
+      args:
+        DATA_HIGHWAY_VERSION: ${version}
     image: data-highway-app:v${version}
     ports:
       - "5555:5555"
@@ -195,10 +199,9 @@ specify your data-highway version (located in the release file name) :
       - /the-path-to-csv-processed-data-located-in-your-host-machine/:/app/data/csv/processed
       - ........
       - ........
-      - /the-path-to-your-log4j-conf-file/logback.xml:/app/config/logback.xml
+      - /the-path-to-your-logback-conf-file/logback.xml:/app/config/logback.xml
       - /the-path-to-your-app-config-file/application.conf:/app/config/application.conf
     network_mode: "host"
-    entrypoint: ["java", "-cp", "/app/jar/data-highway-${version}.jar", "gn.oss.data.highway.IOMain", "-Dlog4j.configuration=/app/config/logback.xml", "-Dconfig.file=/app/config/application.conf"]
 ```
 4- Run the `start.sh` script under `data-highway/docker/rest/generic` to generate your Data Highway Docker image.
 
