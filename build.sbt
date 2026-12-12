@@ -84,7 +84,9 @@ libraryDependencies ++= Seq(
   // Hadoop comes from Spark as the shaded hadoop-client-api / hadoop-client-runtime jars, which Spark's
   // own code expects (its XML writer uses the shaded Woodstox). Don't add unshaded Hadoop jars next to them.
   "org.apache.hadoop" % "hadoop-client-minicluster" % hadoopVersion % Test, // the shaded mini cluster
-  "org.testcontainers" % "testcontainers" % "2.0.5" % Test, // a real Cassandra for CassandraStoreSpec
+  // Real servers in Docker for the tests: Cassandra, Elasticsearch, PostgreSQL, Kafka, HDFS.
+  "org.testcontainers" % "testcontainers" % "2.0.5" % Test,
+  "org.testcontainers" % "testcontainers-kafka" % "2.0.5" % Test, // a KRaft broker with working advertised listeners
   // The app needs only the clients, not the broker (`kafka`). Kafka Streams is used through its Java API:
   // the Scala wrapper (kafka-streams-scala) is deprecated since Kafka 4.3.
   "org.apache.kafka" % "kafka-clients" % kafkaVersion,

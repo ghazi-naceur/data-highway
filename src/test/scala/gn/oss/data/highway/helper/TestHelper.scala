@@ -77,7 +77,7 @@ trait TestHelper {
     List(3.0, "Patrizia", "Dwane", "pdwane2@multiply.com", "Female", "53.91.92.116")
   )
 
-  val hdfsEntity: HdfsEntity = {
+  lazy val hdfsEntity: HdfsEntity = { // lazy: only the specs that use HDFS start the cluster
     val baseDir = Files.createTempDirectory("test_hdfs").toFile.getAbsoluteFile
     val conf = new Configuration()
     conf.set(MiniDFSCluster.HDFS_MINIDFS_BASEDIR, baseDir.getAbsolutePath)
