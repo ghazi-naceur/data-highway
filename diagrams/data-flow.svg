@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="670" viewBox="0 0 1200 670" font-family="'Noto Sans', 'Liberation Sans', sans-serif">
+  <!-- Source of src/main/resources/screenshots/data-highway_data-flow.png (rendered at 2x). -->
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8A97A8"/>
+    </marker>
+    <marker id="arrow-dark" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1F3A5F"/>
+    </marker>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F3A5F" flood-opacity="0.12"/>
+    </filter>
+    <linearGradient id="engine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#24446E"/>
+      <stop offset="1" stop-color="#18304F"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="670" fill="#F6F8FB"/>
+
+  <!-- Column headers -->
+  <g font-size="13" font-weight="700" letter-spacing="2" fill="#5B6B80">
+    <text x="190" y="62" text-anchor="middle">INPUT</text>
+    <text x="600" y="62" text-anchor="middle">ENGINE</text>
+    <text x="1010" y="62" text-anchor="middle">OUTPUT</text>
+  </g>
+
+  <!-- Arrows: inputs into the engine, the engine out to the outputs -->
+  <g fill="none" stroke="#8A97A8" stroke-width="2" marker-end="url(#arrow)">
+    <path d="M340,162 C400,162 400,250 458,250"/>
+    <path d="M340,286 C400,286 400,280 458,280"/>
+    <path d="M340,374 C400,374 400,310 458,310"/>
+    <path d="M340,462 C400,462 400,340 458,340"/>
+    <path d="M340,550 C400,550 400,370 458,370"/>
+
+    <path d="M742,250 C800,250 800,162 852,162"/>
+    <path d="M742,280 C800,280 800,286 852,286"/>
+    <path d="M742,310 C800,310 800,374 852,374"/>
+    <path d="M742,340 C800,340 800,462 852,462"/>
+    <path d="M742,370 C800,370 800,550 852,550"/>
+  </g>
+
+  <!-- Connector cards: drawn twice, as inputs (x=40) and outputs (x=860) -->
+  <g id="inputs">
+    <g filter="url(#shadow)">
+      <rect x="40" y="90" width="300" height="144" rx="12" fill="#FFFFFF"/>
+      <rect x="40" y="90" width="6" height="144" rx="3" fill="#4F6D8F"/>
+    </g>
+    <text x="64" y="122" font-size="20" font-weight="700" fill="#1F2A37">Files</text>
+    <text x="64" y="146" font-size="14" fill="#5B6B80">Local file system or HDFS</text>
+    <g font-size="12" font-weight="700" fill="#2E4A6B" text-anchor="middle">
+      <rect x="64" y="164" width="56" height="24" rx="12" fill="#E7EEF6"/><text x="92" y="180">JSON</text>
+      <rect x="126" y="164" width="52" height="24" rx="12" fill="#E7EEF6"/><text x="152" y="180">CSV</text>
+      <rect x="184" y="164" width="76" height="24" rx="12" fill="#E7EEF6"/><text x="222" y="180">PARQUET</text>
+      <rect x="266" y="164" width="58" height="24" rx="12" fill="#E7EEF6"/><text x="295" y="180">AVRO</text>
+      <rect x="64" y="196" width="52" height="24" rx="12" fill="#E7EEF6"/><text x="90" y="212">ORC</text>
+      <rect x="122" y="196" width="52" height="24" rx="12" fill="#E7EEF6"/><text x="148" y="212">XML</text>
+      <rect x="180" y="196" width="58" height="24" rx="12" fill="#E7EEF6"/><text x="209" y="212">XLSX</text>
+    </g>
+
+    <g filter="url(#shadow)">
+      <rect x="40" y="250" width="300" height="72" rx="12" fill="#FFFFFF"/>
+      <rect x="40" y="250" width="6" height="72" rx="3" fill="#1287B1"/>
+    </g>
+    <text x="64" y="281" font-size="20" font-weight="700" fill="#1F2A37">Cassandra</text>
+    <text x="64" y="304" font-size="14" fill="#5B6B80">Keyspace table</text>
+
+    <g filter="url(#shadow)">
+      <rect x="40" y="338" width="300" height="72" rx="12" fill="#FFFFFF"/>
+      <rect x="40" y="338" width="6" height="72" rx="3" fill="#00A3A0"/>
+    </g>
+    <text x="64" y="369" font-size="20" font-weight="700" fill="#1F2A37">Elasticsearch</text>
+    <text x="64" y="392" font-size="14" fill="#5B6B80">Index · 7.17 or 8.x</text>
+
+    <g filter="url(#shadow)">
+      <rect x="40" y="426" width="300" height="72" rx="12" fill="#FFFFFF"/>
+      <rect x="40" y="426" width="6" height="72" rx="3" fill="#231F20"/>
+    </g>
+    <text x="64" y="457" font-size="20" font-weight="700" fill="#1F2A37">Kafka</text>
+    <text x="64" y="480" font-size="14" fill="#5B6B80">Topic · batch or streaming</text>
+
+    <g filter="url(#shadow)">
+      <rect x="40" y="514" width="300" height="72" rx="12" fill="#FFFFFF"/>
+      <rect x="40" y="514" width="6" height="72" rx="3" fill="#336791"/>
+    </g>
+    <text x="64" y="545" font-size="20" font-weight="700" fill="#1F2A37">PostgreSQL</text>
+    <text x="64" y="568" font-size="14" fill="#5B6B80">Table · 15 or later</text>
+  </g>
+  <use href="#inputs" x="820"/>
+
+  <!-- Engine -->
+  <g filter="url(#shadow)">
+    <rect x="460" y="90" width="280" height="496" rx="18" fill="url(#engine)"/>
+  </g>
+  <text x="600" y="146" font-size="28" font-weight="700" fill="#FFFFFF" text-anchor="middle">Data Highway</text>
+  <text x="600" y="174" font-size="14" fill="#B9C8DC" text-anchor="middle">Apache Spark 4 · Scala 3 · JDK 21</text>
+
+  <g font-size="13" fill="#DCE5F0" text-anchor="middle">
+    <text x="600" y="226">reads a dataset from the input,</text>
+    <text x="600" y="246">converts it to the output format,</text>
+    <text x="600" y="266">writes it to the output</text>
+  </g>
+  <g font-size="12" fill="#B9C8DC" text-anchor="middle">
+    <text x="600" y="306">Files: archives processed inputs</text>
+    <text x="600" y="324">Kafka: runs streaming jobs</text>
+  </g>
+
+  <!-- REST API, inside the engine -->
+  <rect x="482" y="418" width="236" height="148" rx="12" fill="#FFFFFF" fill-opacity="0.08" stroke="#7FA3CC" stroke-opacity="0.6"/>
+  <text x="600" y="446" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">REST API · port 5555</text>
+  <g font-family="'DejaVu Sans Mono', monospace" font-size="12" fill="#FFFFFF">
+    <text x="498" y="478">POST /conversion/route</text>
+    <text x="498" y="522">POST /conversion/query</text>
+  </g>
+  <g font-size="12" fill="#B9C8DC">
+    <text x="498" y="496">move data, input → output</text>
+    <text x="498" y="540">admin: Kafka topics,</text>
+    <text x="498" y="556">Elasticsearch indices</text>
+  </g>
+
+  <!-- Who calls the API -->
+  <rect x="520" y="612" width="160" height="34" rx="17" fill="#FFFFFF" stroke="#1F3A5F" stroke-width="1.5"/>
+  <text x="600" y="634" font-size="13" font-weight="700" fill="#1F3A5F" text-anchor="middle">HTTP client</text>
+  <path d="M600,612 L600,590" stroke="#1F3A5F" stroke-width="2" marker-end="url(#arrow-dark)"/>
+</svg>
