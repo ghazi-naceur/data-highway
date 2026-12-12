@@ -16,7 +16,7 @@ Global / onLoad := (Global / onLoad).value.andThen { state =>
 // ("class Array does not have a member apply"). Move up once Spark supports it.
 scalaVersion := "3.7.4"
 
-// Libraries with no Scala 3 build (Spark and its plugins, Kafka) are used through their Scala 2.13 jars:
+// Libraries with no Scala 3 build (Spark and its plugins) are used through their Scala 2.13 jars:
 // Scala 3 can call Scala 2.13 code. Spark doesn't officially support Scala 3, so the tests are what vouch for it.
 def scala213(module: ModuleID): ModuleID = module.cross(CrossVersion.for3Use2_13)
 
@@ -52,7 +52,11 @@ val sparkVersion = "4.0.5"
 val sparkExcelVersion = "4.0.0_0.31.2"
 val sparkFastTestsVersion = "3.0.2"
 val cassandraDriverVersion = "4.19.4"
-val kafkaVersion = "3.9.1" // the kafka-clients version Spark 4.0.5 is built against
+// The last 3.9 release (Spark 4.0.5 is built on 3.9.1; Spark 4.2 and 4.3 on 3.9.2). Not Kafka 4: it removed
+// AdminClient methods Spark's Kafka connector calls (DescribeTopicsResult.all()), so every Spark read from Kafka
+// fails with NoSuchMethodError. Move up when a Spark release builds on Kafka 4; KafkaExtractorSpec checks it.
+// Kafka 3.9 clients also work with Kafka 4 brokers.
+val kafkaVersion = "3.9.2"
 val elastic4sVersion = "8.11.5"
 val postgresVersion = "42.7.15"
 val hadoopVersion = "3.4.1" // the Hadoop version Spark 4.0.5 is built against
@@ -81,8 +85,10 @@ libraryDependencies ++= Seq(
   // own code expects (its XML writer uses the shaded Woodstox). Don't add unshaded Hadoop jars next to them.
   "org.apache.hadoop" % "hadoop-client-minicluster" % hadoopVersion % Test, // the shaded mini cluster
   "org.testcontainers" % "testcontainers" % "2.0.5" % Test, // a real Cassandra for CassandraStoreSpec
-  scala213("org.apache.kafka" %% "kafka" % kafkaVersion),
-  scala213("org.apache.kafka" %% "kafka-streams-scala" % kafkaVersion),
+  // The app needs only the clients, not the broker (`kafka`). Kafka Streams is used through its Java API:
+  // the Scala wrapper (kafka-streams-scala) is deprecated since Kafka 4.3.
+  "org.apache.kafka" % "kafka-clients" % kafkaVersion,
+  "org.apache.kafka" % "kafka-streams" % kafkaVersion,
   scala213("io.github.embeddedkafka" %% "embedded-kafka" % kafkaVersion % Test), // its Scala 3 builds are for Kafka 4
   "ch.qos.logback" % "logback-classic" % logbackVersion,
   "org.typelevel" %% "log4cats-slf4j" % "2.8.0", // logging as an effect: Logger[F]

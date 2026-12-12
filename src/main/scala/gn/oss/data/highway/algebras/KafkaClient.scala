@@ -8,8 +8,8 @@ import org.apache.kafka.clients.admin.{AdminClient, AdminClientConfig, NewTopic}
 import org.apache.kafka.clients.consumer.{ConsumerConfig, KafkaConsumer}
 import org.apache.kafka.clients.producer.{KafkaProducer, ProducerConfig, ProducerRecord}
 import org.apache.kafka.common.serialization.{Serdes, StringDeserializer, StringSerializer}
-import org.apache.kafka.streams.scala.StreamsBuilder
-import org.apache.kafka.streams.{KafkaStreams, StreamsConfig}
+import org.apache.kafka.streams.kstream.{Consumed, KStream, Produced}
+import org.apache.kafka.streams.{KafkaStreams, StreamsBuilder, StreamsConfig}
 import org.typelevel.log4cats.Logger
 
 import java.time.Duration
@@ -141,18 +141,15 @@ object KafkaClient {
         })(streams => F.blocking(streams.close(Duration.ofSeconds(10))).void)
         .void
 
-    def mirror(appId: String, brokers: String, input: String, output: String, offset: Offset): Resource[F, Unit] = {
-      import org.apache.kafka.streams.scala.ImplicitConversions.*
-      import org.apache.kafka.streams.scala.serialization.Serdes.*
-      Resource.eval(Logger[F].info(s"Sending data through Kafka streams from '$input' to '$output'.")) >>
-        run(appId, brokers, offset)(_.stream[String, String](input).to(output))
-    }
+    private def strings(builder: StreamsBuilder, topic: String): KStream[String, String] =
+      builder.stream(topic, Consumed.`with`(Serdes.String(), Serdes.String()))
 
-    def consume(appId: String, brokers: String, topic: String, offset: Offset)(onValue: String => F[Unit]): Resource[F, Unit] = {
-      import org.apache.kafka.streams.scala.ImplicitConversions.*
-      import org.apache.kafka.streams.scala.serialization.Serdes.*
+    def mirror(appId: String, brokers: String, input: String, output: String, offset: Offset): Resource[F, Unit] =
+      Resource.eval(Logger[F].info(s"Sending data through Kafka streams from '$input' to '$output'.")) >>
+        run(appId, brokers, offset)(strings(_, input).to(output, Produced.`with`(Serdes.String(), Serdes.String())))
+
+    def consume(appId: String, brokers: String, topic: String, offset: Offset)(onValue: String => F[Unit]): Resource[F, Unit] =
       // Kafka Streams calls back on its own threads: the dispatcher runs the effect there, one value at a time.
-      run(appId, brokers, offset)(_.stream[String, String](topic).foreach((_, value) => dispatcher.unsafeRunSync(onValue(value))))
-    }
+      run(appId, brokers, offset)(strings(_, topic).foreach((_, value) => dispatcher.unsafeRunSync(onValue(value))))
   }
 }
