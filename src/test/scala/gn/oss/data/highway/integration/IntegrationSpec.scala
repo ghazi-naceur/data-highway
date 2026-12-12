@@ -102,6 +102,7 @@ trait IntegrationSpec extends TestHelper with BeforeAndAfterAll { this: Suite =>
           document.downField(name).focus.filterNot(_.isNull).map(json => json.asString.getOrElse(json.asNumber.get.toDouble.toString)).orNull
         }
       }
+      .map(values => values.updated(0, values.head.toDouble.toString)) // an id written as text ("1") reads as 1.0
       .sortBy(_.head.toDouble)
 
   /** The ten people, as [[rows]]. */
