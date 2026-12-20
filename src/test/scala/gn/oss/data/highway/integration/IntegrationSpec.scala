@@ -19,7 +19,8 @@ import org.apache.commons.io.FileUtils
 import org.apache.hadoop.fs.Path
 import org.apache.kafka.clients.admin.{AdminClient, AdminClientConfig, NewTopic}
 import org.apache.kafka.clients.consumer.{ConsumerConfig, KafkaConsumer}
-import org.apache.kafka.common.serialization.StringDeserializer
+import org.apache.kafka.clients.producer.{KafkaProducer, ProducerConfig, ProducerRecord}
+import org.apache.kafka.common.serialization.{StringDeserializer, StringSerializer}
 import org.apache.spark.sql.DataFrame
 import org.apache.spark.sql.functions.col
 import org.scalatest.{BeforeAndAfterAll, Suite}
@@ -48,6 +49,29 @@ trait IntegrationSpec extends TestHelper with BeforeAndAfterAll { this: Suite =>
 
   /** Runs a route or an operation, giving its error as a `Left`. */
   def route(channel: Channel): Either[Throwable, DataHighwaySuccessResponse] = run(dispatcher(channel))
+
+  /**
+    * Runs `body` with an engine of its own, given as its `route` function. The background jobs the engine starts
+    * (continuous consumers, mirrors) are stopped when `body` returns, so they can't outlive the test.
+    */
+  def withEngine[A](body: (Channel => Either[Throwable, DataHighwaySuccessResponse]) => A): A = {
+    val runners = for {
+      callbacks <- EffectDispatcher.sequential[IO]
+      jobs <- Supervisor[IO](await = false) // released first: its jobs may still call back through `callbacks`
+    } yield (jobs, callbacks)
+    val ((jobs, callbacks), release) = runners.allocated.unsafeRunSync()
+    val engine = DataHighway.engine[IO](
+      localFiles,
+      HdfsFiles.make[IO](Servers.hdfsFs, Servers.hdfsUri),
+      routeFrames,
+      Elastic.make[IO](Servers.esClient),
+      KafkaClient.make[IO](callbacks),
+      Workspace.make[IO](config.app, Servers.hadoopConf),
+      Jobs.make[IO](jobs)
+    )
+    try body(channel => run(engine(channel)))
+    finally release.unsafeRunSync()
+  }
 
   /** Runs a route that must fail, and gives the error's message. */
   def refused(channel: Channel): String =
@@ -178,6 +202,17 @@ trait IntegrationSpec extends TestHelper with BeforeAndAfterAll { this: Suite =>
     val admin = AdminClient.create(Map[String, AnyRef](AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG -> Servers.brokers).asJava)
     try admin.listTopics().names().get().contains(topic)
     finally admin.close()
+  }
+
+  /** Sends each value as a record, with no key. */
+  def publish(topic: String, values: List[String]): Unit = {
+    val properties = new Properties()
+    properties.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, Servers.brokers)
+    val producer = new KafkaProducer[String, String](properties, new StringSerializer, new StringSerializer)
+    try {
+      values.foreach(value => producer.send(new ProducerRecord[String, String](topic, value)))
+      producer.flush()
+    } finally producer.close()
   }
 
   /** Reads a topic from the start until `expected` records arrive, or `seconds` pass. */
