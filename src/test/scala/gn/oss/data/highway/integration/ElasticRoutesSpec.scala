@@ -28,6 +28,7 @@ class ElasticRoutesSpec extends AnyFlatSpec with Matchers with IntegrationSpec {
   private val many = "people-many"
   private val withNull = "odd-null"
   private val withTypes = "odd-types"
+  private val withGaps = "odd-gaps"
 
   /** A document with numbers, a boolean, a nested object and an array. */
   private val typedDocument =
@@ -48,6 +49,7 @@ class ElasticRoutesSpec extends AnyFlatSpec with Matchers with IntegrationSpec {
     indexDocuments(many, (1 to 25).toList.map(n => n.toString -> s"""{"id":$n.0,"first_name":"Person$n"}"""))
     indexDocuments(withNull, List("1" -> nullDocument))
     indexDocuments(withTypes, List("1" -> typedDocument))
+    indexDocuments(withGaps, List("1" -> """{"id":1.0,"email":"ada@x.org"}""", "2" -> """{"id":2.0}"""))
   }
 
   private def idOf(document: String): String = parse(document).flatMap(_.hcursor.get[Double]("id")).toOption.get.toInt.toString
@@ -73,8 +75,15 @@ class ElasticRoutesSpec extends AnyFlatSpec with Matchers with IntegrationSpec {
     if (new LocalFile(output).exists) ids(readFiles("json", output)) else Nil
   }
 
+  /** The first three people: the rows a table or folder holds before a second route. */
+  private val firstThree = from(IdsQuery(List("1", "2", "3")))
+
   private def localFiles(folder: String, extension: String): List[LocalFile] =
     if (new LocalFile(folder).exists) FileUtils.listFiles(new LocalFile(folder), Array(extension), true).asScala.toList else Nil
+
+  /** What follows the part name in each file's name: the codec, if any, and the extension. */
+  private def compressionSuffixes(folder: String, extension: String): Set[String] =
+    localFiles(folder, extension).map(file => file.getName.dropWhile(_ != '.')).toSet
 
   "An Elasticsearch index" should "start with the ten people" in {
     rowsOfJson(elasticDocuments(source)) shouldBe peopleRows
@@ -138,6 +147,80 @@ class ElasticRoutesSpec extends AnyFlatSpec with Matchers with IntegrationSpec {
     rows(readFiles("parquet", output)) shouldBe peopleRows
   }
 
+  it should "be copied to CSV files on HDFS" in {
+    val output = s"${hdfsFolder()}/people"
+    copyTo(File(CSV(inferSchema = true, header = true, separator = ";"), output), Some(HDFS), Some(Overwrite))
+    rows(spark.read.option("recursiveFileLookup", "true").option("header", "true").option("sep", ";").csv(output)) shouldBe peopleRows
+  }
+
+  it should "be copied to Avro files on HDFS" in {
+    val output = s"${hdfsFolder()}/people"
+    copyTo(File(AVRO, output), Some(HDFS), Some(Overwrite))
+    rows(readFiles("avro", output)) shouldBe peopleRows
+  }
+
+  it should "be copied to ORC files on HDFS" in {
+    val output = s"${hdfsFolder()}/people"
+    copyTo(File(ORC(Some(Snappy)), output), Some(HDFS), Some(Overwrite))
+    rows(readFiles("orc", output)) shouldBe peopleRows
+  }
+
+  it should "be copied to XML files on HDFS" in {
+    val output = s"${hdfsFolder()}/people"
+    copyTo(File(XML("people", "person"), output), Some(HDFS), Some(Overwrite))
+    rows(spark.read.option("recursiveFileLookup", "true").format("xml").option("rowTag", "person").load(output)) shouldBe peopleRows
+  }
+
+  it should "be copied to XLSX files on HDFS" in {
+    val output = s"${hdfsFolder()}/people"
+    copyTo(File(XLSX, output), Some(HDFS), Some(Overwrite))
+    val workbooks = hdfsChildren(s"$output/$source").map(name => s"$output/$source/$name")
+    workbooks should not be empty
+    rows(workbooks.map(file => run(routeFrames.load(XLSX, file)).toOption.get).reduce(_ unionByName _)) shouldBe peopleRows
+  }
+
+  for (
+    (compression, suffix) <-
+      List(Some(Gzip) -> ".gz.parquet", Some(Snappy) -> ".snappy.parquet", Some(None) -> ".parquet", scala.None -> ".parquet")
+  )
+    it should s"be copied to Parquet files with compression ${compression.fold("not set")(_.value)}" in {
+      val output = s"${localFolder()}/people"
+      copyTo(File(PARQUET(compression), output), Some(Local), Some(Overwrite))
+      compressionSuffixes(output, "parquet") shouldBe Set(suffix)
+      rows(readFiles("parquet", output)) shouldBe peopleRows
+    }
+
+  for (
+    (compression, suffix) <-
+      List(Some(Zlib) -> ".zlib.orc", Some(Snappy) -> ".snappy.orc", Some(Lzo) -> ".lzo.orc", Some(None) -> ".orc", scala.None -> ".orc")
+  )
+    it should s"be copied to ORC files with compression ${compression.fold("not set")(_.value)}" in {
+      val output = s"${localFolder()}/people"
+      copyTo(File(ORC(compression), output), Some(Local), Some(Overwrite))
+      compressionSuffixes(output, "orc") shouldBe Set(suffix)
+      rows(readFiles("orc", output)) shouldBe peopleRows
+    }
+
+  it should "replace existing files with Overwrite" in {
+    val output = s"${localFolder()}/people"
+    copyTo(File(JSON, output), Some(Local), Some(Overwrite))
+    copyTo(File(JSON, output), Some(Local), Some(Overwrite), firstThree)
+    rows(readFiles("json", output)) shouldBe peopleWith(1, 2, 3)
+  }
+
+  it should "follow each save mode on HDFS" in {
+    val output = s"${hdfsFolder()}/people"
+    copyTo(File(JSON, output), Some(HDFS), Some(Overwrite))
+    copyTo(File(JSON, output), Some(HDFS), Some(Overwrite), firstThree)
+    rows(readFiles("json", output)) shouldBe peopleWith(1, 2, 3)
+    copyTo(File(JSON, output), Some(HDFS), Some(Ignore))
+    rows(readFiles("json", output)) shouldBe peopleWith(1, 2, 3)
+    route(Route(everyone, File(JSON, output), Some(HDFS), Some(ErrorIfExists))) shouldBe a[Left[?, ?]]
+    rows(readFiles("json", output)) shouldBe peopleWith(1, 2, 3)
+    copyTo(File(JSON, output), Some(HDFS), Some(Append), firstThree)
+    rows(readFiles("json", output)) shouldBe peopleWith(1, 2, 3).flatMap(row => List(row, row))
+  }
+
   it should "be added to existing files with Append" in {
     val output = s"${localFolder()}/people"
     copyTo(File(JSON, output), Some(Local), Some(Overwrite))
@@ -173,6 +256,28 @@ class ElasticRoutesSpec extends AnyFlatSpec with Matchers with IntegrationSpec {
     rows(cassandraTable("people_elastic_kept")) shouldBe empty
   }
 
+  it should "be copied to an empty Cassandra table with ErrorIfExists" in {
+    createPeopleTable("people_elastic_error_empty")
+    copyTo(Cassandra(Servers.keyspace, "people_elastic_error_empty"), scala.None, Some(ErrorIfExists))
+    rows(cassandraTable("people_elastic_error_empty")) shouldBe peopleRows
+  }
+
+  it should "not be copied to a Cassandra table that has rows, with ErrorIfExists" in {
+    createPeopleTable("people_elastic_error_full")
+    val table = Cassandra(Servers.keyspace, "people_elastic_error_full")
+    copyTo(table, scala.None, Some(Append), firstThree)
+    route(Route(everyone, table, scala.None, Some(ErrorIfExists))) shouldBe a[Left[?, ?]]
+    rows(cassandraTable("people_elastic_error_full")) shouldBe peopleWith(1, 2, 3)
+  }
+
+  it should "leave a Cassandra table that has rows as it is, with Ignore" in {
+    createPeopleTable("people_elastic_ignore_full")
+    val table = Cassandra(Servers.keyspace, "people_elastic_ignore_full")
+    copyTo(table, scala.None, Some(Append), firstThree)
+    copyTo(table, scala.None, Some(Ignore))
+    rows(cassandraTable("people_elastic_ignore_full")) shouldBe peopleWith(1, 2, 3)
+  }
+
   it should "not be copied to a Cassandra table that doesn't exist" in {
     refused(Route(everyone, Cassandra(Servers.keyspace, "no_such_table"), scala.None, Some(Append)))
   }
@@ -186,6 +291,27 @@ class ElasticRoutesSpec extends AnyFlatSpec with Matchers with IntegrationSpec {
     copyTo(Postgres("postgres", "people_elastic_appended"), scala.None, Some(Overwrite))
     copyTo(Postgres("postgres", "people_elastic_appended"), scala.None, Some(Append))
     rows(postgresTable("people_elastic_appended")) shouldBe peopleRows.flatMap(row => List(row, row))
+  }
+
+  it should "replace a PostgreSQL table's rows with Overwrite" in {
+    copyTo(Postgres("postgres", "people_elastic_replaced"), scala.None, Some(Overwrite))
+    copyTo(Postgres("postgres", "people_elastic_replaced"), scala.None, Some(Overwrite), firstThree)
+    rows(postgresTable("people_elastic_replaced")) shouldBe peopleWith(1, 2, 3)
+  }
+
+  it should "leave an existing PostgreSQL table as it is, with Ignore" in {
+    copyTo(Postgres("postgres", "people_elastic_ignored"), scala.None, Some(Overwrite), firstThree)
+    copyTo(Postgres("postgres", "people_elastic_ignored"), scala.None, Some(Ignore))
+    rows(postgresTable("people_elastic_ignored")) shouldBe peopleWith(1, 2, 3)
+  }
+
+  it should "be copied to a new PostgreSQL table with ErrorIfExists" in {
+    copyTo(Postgres("postgres", "people_elastic_error_new"), scala.None, Some(ErrorIfExists))
+    rows(postgresTable("people_elastic_error_new")) shouldBe peopleRows
+  }
+
+  it should "not be copied to a PostgreSQL database that doesn't exist" in {
+    refused(Route(everyone, Postgres("no_such_database", "people"), scala.None, Some(Append))) should include("no_such_database")
   }
 
   it should "not be copied to an existing PostgreSQL table with ErrorIfExists" in {
@@ -204,6 +330,26 @@ class ElasticRoutesSpec extends AnyFlatSpec with Matchers with IntegrationSpec {
   it should "be copied to another index, in bulk" in {
     copyTo(Elasticsearch("people-from-elastic-bulk", bulkEnabled = true, scala.None), scala.None, scala.None)
     rowsOfJson(elasticDocuments("people-from-elastic-bulk")) shouldBe peopleRows
+  }
+
+  it should "be added to the documents another index already has" in {
+    for ((bulk, index) <- List(false -> "people-from-elastic-added-one-by-one", true -> "people-from-elastic-added-bulk")) {
+      copyTo(Elasticsearch(index, bulkEnabled = bulk, scala.None), scala.None, scala.None, firstThree)
+      copyTo(Elasticsearch(index, bulkEnabled = bulk, scala.None), scala.None, scala.None, from(IdsQuery(List("4", "5"))))
+      rowsOfJson(elasticDocuments(index)) shouldBe peopleWith(1, 2, 3, 4, 5)
+    }
+  }
+
+  it should "send only the selected documents to a database, another index and Kafka" in {
+    val females = from(MatchQuery(Field("gender", "Female")))
+    copyTo(Postgres("postgres", "females_from_elastic"), scala.None, Some(Overwrite), females)
+    rows(postgresTable("females_from_elastic")) shouldBe peopleWith(2, 3, 6)
+    copyTo(Elasticsearch("females-from-elastic", bulkEnabled = true, scala.None), scala.None, scala.None, females)
+    rowsOfJson(elasticDocuments("females-from-elastic")) shouldBe peopleWith(2, 3, 6)
+    createTopic("females-from-elastic")
+    copyTo(Kafka("females-from-elastic", Some(PureKafkaProducer(Servers.brokers))), scala.None, scala.None, females)
+    // Waits for one more than expected, so an extra message would show.
+    rowsOfJson(consume("females-from-elastic", 4, seconds = 10)) shouldBe peopleWith(2, 3, 6)
   }
 
   it should "be published to Kafka with a Kafka producer" in {
@@ -248,6 +394,30 @@ class ElasticRoutesSpec extends AnyFlatSpec with Matchers with IntegrationSpec {
     selectedBy(MultiMatchQuery(List("Cass", "Tabbitha"))) shouldBe List(1.0, 2.0)
   }
 
+  // The other kinds of query. Dynamic mapping gives each text field a `keyword` sub-field, which holds the exact value.
+  for (
+    (name, query, selected) <- List[(String, SearchQuery, List[Int])](
+      ("term", TermQuery(Field("gender.keyword", "Female")), List(2, 3, 6)),
+      ("terms", TermsQuery(FieldValues("first_name.keyword", List("Cass", "Dom"))), List(1, 8)),
+      ("common terms", CommonTermsQuery(Field("last_name", "Roux")), List(1)),
+      ("simple string", SimpleStringQuery("Cass | Dom"), List(1, 8)),
+      ("more-like-this", MoreLikeThisQuery(LikeFields(List("gender"), List("Male"))), List(1, 4, 5, 7, 8, 9, 10)),
+      ("wildcard", WildcardQuery(Field("email.keyword", "*@wired.com")), List(5)),
+      ("regex", RegexQuery(Field("first_name.keyword", "[A-C].*")), List(1, 4, 7, 9)),
+      ("fuzzy", FuzzyQuery(Field("first_name", "casz")), List(1)),
+      ("must bool", BoolMatchPhraseQuery(Must, List(Field("gender", "Female"), Field("first_name", "Tabbitha"))), List(2)),
+      ("should bool", BoolMatchPhraseQuery(Should, List(Field("first_name", "Cass"), Field("first_name", "Dom"))), List(1, 8)),
+      ("float range", RangeQuery(RangeField(FloatRange, "id", lte = Some("2.5"), gte = Some("1.5"))), List(2))
+    )
+  )
+    it should s"copy the documents a $name query selects" in {
+      selectedBy(query) shouldBe selected.map(_.toDouble)
+    }
+
+  it should "copy the documents an exists query selects" in {
+    selectedBy(ExistsQuery("email"), withGaps) shouldBe List(1.0)
+  }
+
   // Pending until fixed: a multi-match query runs one search per value and keeps every hit, so a document matching
   // two values is copied twice (ENHANCEMENTS_PLAN, P1-1).
   it should "copy a document matching several values of a multi-match query once" in {
@@ -267,6 +437,27 @@ class ElasticRoutesSpec extends AnyFlatSpec with Matchers with IntegrationSpec {
       val output = s"${localFolder()}/people"
       copyTo(File(JSON, output), Some(Local), Some(Overwrite), from(TermQuery(Field("first_name", "nobody"))))
       localFiles(output, "json").flatMap(file => FileUtils.readLines(file, "UTF-8").asScala).filter(_.nonEmpty) shouldBe empty
+    }
+  }
+
+  // Pending until fixed: the same failure on the missing folder, for the outputs that take no files (P1-1).
+  for (
+    (name, output, saveMode) <- List[(String, Output, Option[Consistency])](
+      ("another index", Elasticsearch("nobody-from-elastic", bulkEnabled = true, scala.None), scala.None),
+      ("PostgreSQL", Postgres("postgres", "nobody_from_elastic"), Some(Overwrite))
+    )
+  )
+    it should s"succeed and send nothing to $name when the query selects no document" in {
+      pendingUntilFixed {
+        copyTo(output, scala.None, saveMode, from(TermQuery(Field("first_name", "nobody"))))
+      }
+    }
+
+  it should "succeed and send nothing to Kafka when the query selects no document" in {
+    createTopic("nobody-from-elastic")
+    pendingUntilFixed {
+      val output = Kafka("nobody-from-elastic", Some(PureKafkaProducer(Servers.brokers)))
+      copyTo(output, scala.None, scala.None, from(TermQuery(Field("first_name", "nobody"))))
     }
   }
 
@@ -321,6 +512,21 @@ class ElasticRoutesSpec extends AnyFlatSpec with Matchers with IntegrationSpec {
     }
   }
 
+  // Pending until fixed: the same for another index and a database (ENHANCEMENTS_PLAN, P1-3).
+  for (
+    (name, output, saveMode) <- List[(String, Output, Option[Consistency])](
+      ("another index", Elasticsearch("people-from-elastic-temporary", bulkEnabled = true, scala.None), scala.None),
+      ("PostgreSQL", Postgres("postgres", "people_elastic_temporary"), Some(Overwrite))
+    )
+  )
+    it should s"leave no temporary files behind after a route to $name" in {
+      pendingUntilFixed {
+        val before = temporaryRuns
+        copyTo(output, scala.None, saveMode)
+        (temporaryRuns -- before) shouldBe empty
+      }
+    }
+
   // Pending until fixed: with HDFS storage, the routes to Elasticsearch, Kafka and databases write their temporary
   // files locally at the `hdfs://` path (a folder named `hdfs:` in the working folder), then fail reading it back with
   // "Incomplete HDFS URI, no host" (ENHANCEMENTS_PLAN, P1-1).
@@ -334,6 +540,23 @@ class ElasticRoutesSpec extends AnyFlatSpec with Matchers with IntegrationSpec {
       } finally FileUtils.deleteQuietly(stray)
     }
   }
+
+  // Pending until fixed: the same for Kafka and a database (ENHANCEMENTS_PLAN, P1-1).
+  for ((name, saveMode) <- List[(String, Option[Consistency])]("Kafka" -> scala.None, "PostgreSQL" -> Some(Overwrite)))
+    it should s"be copied to $name with HDFS storage, leaving no local folder named after HDFS" in {
+      createTopic(s"people-elastic-hdfs-storage-$name")
+      val output =
+        if (name == "Kafka") Kafka(s"people-elastic-hdfs-storage-$name", Some(PureKafkaProducer(Servers.brokers)))
+        else Postgres("postgres", "people_elastic_hdfs_storage")
+      pendingUntilFixed {
+        val stray = new LocalFile("hdfs:")
+        FileUtils.deleteQuietly(stray)
+        try {
+          copyTo(output, Some(HDFS), saveMode)
+          stray.exists shouldBe false
+        } finally FileUtils.deleteQuietly(stray)
+      }
+    }
 
   // Routes that must be refused -------------------------------------------------------------------------------------------
 
@@ -351,6 +574,10 @@ class ElasticRoutesSpec extends AnyFlatSpec with Matchers with IntegrationSpec {
 
   it should "not be copied to a database without a save mode, and say one is needed" in {
     refused(Route(everyone, Postgres("postgres", "people_elastic_no_mode"), scala.None, scala.None)) should include("must be set")
+  }
+
+  it should "not be copied to Cassandra without a save mode, and say one is needed" in {
+    refused(Route(everyone, Cassandra(Servers.keyspace, "people_elastic_no_mode"), scala.None, scala.None)) should include("must be set")
   }
 
   it should "not be copied to another index with a save mode, and say none is allowed" in {
@@ -384,6 +611,17 @@ class ElasticRoutesSpec extends AnyFlatSpec with Matchers with IntegrationSpec {
     consume("people-elastic-consumer-mode", 1, seconds = 5) shouldBe empty
   }
 
+  it should "not be published to Kafka with a streaming producer mode" in {
+    createTopic("people-elastic-streaming-mode")
+    for (
+      mode <- List(
+        PureKafkaStreamsProducer(Servers.brokers, "from-elastic", Earliest),
+        SparkKafkaPluginStreamsProducer(Servers.brokers, Earliest)
+      )
+    ) refused(Route(everyone, Kafka("people-elastic-streaming-mode", Some(mode)), scala.None, scala.None)) should include("not supported")
+    consume("people-elastic-streaming-mode", 1, seconds = 5) shouldBe empty
+  }
+
   it should "not be copied to an index Elasticsearch rejects, one document at a time" in {
     refused(Route(everyone, Elasticsearch("Rejected-Uppercase", bulkEnabled = false, scala.None), scala.None, scala.None))
   }
@@ -400,6 +638,20 @@ class ElasticRoutesSpec extends AnyFlatSpec with Matchers with IntegrationSpec {
     refused(Route(Elasticsearch(source, bulkEnabled = false, scala.None), File(JSON, output), Some(Local), Some(Overwrite))) should
       include("'SearchQuery' property must be set")
     new LocalFile(output).exists shouldBe false
+  }
+
+  it should "not be sent to a database, another index or Kafka without a search query" in {
+    val noQuery = Elasticsearch(source, bulkEnabled = false, scala.None)
+    createTopic("people-elastic-no-query")
+    for (
+      (output, saveMode) <- List[(Output, Option[Consistency])](
+        Postgres("postgres", "people_elastic_no_query") -> Some(Overwrite),
+        Cassandra(Servers.keyspace, "people_elastic_no_query") -> Some(Append),
+        Elasticsearch("people-elastic-no-query", bulkEnabled = true, scala.None) -> scala.None,
+        Kafka("people-elastic-no-query", Some(PureKafkaProducer(Servers.brokers))) -> scala.None
+      )
+    ) refused(Route(noQuery, output, scala.None, saveMode)) should include("'SearchQuery' property must be set")
+    elasticDocuments("people-elastic-no-query") shouldBe empty
   }
 
   it should "not be copied with a query Elasticsearch can't parse" in {
