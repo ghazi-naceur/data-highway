@@ -83,7 +83,7 @@
       <rect x="40" y="514" width="300" height="72" rx="12" fill="#FFFFFF"/>
       <rect x="40" y="514" width="6" height="72" rx="3" fill="#336791"/>
     </g>
-    <text x="64" y="545" font-size="20" font-weight="700" fill="#1F2A37">PostgreSQL</text>
+    <text x="64" y="545" font-size="20" font-weight="700" fill="#1F2A37">Postgres</text>
     <text x="64" y="568" font-size="14" fill="#5B6B80">Table · 15 or later</text>
   </g>
   <use href="#inputs" x="820"/>
