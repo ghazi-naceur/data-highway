@@ -2,7 +2,7 @@ package gn.oss.data.highway.controllers
 
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
-import gn.oss.data.highway.models.{Channel, DataHighwayError, DataHighwaySuccess, DataHighwaySuccessResponse}
+import gn.oss.data.highway.models.{Channel, DataHighwayError, DataHighwaySuccess, DataHighwaySuccessResponse, ErrorKind}
 import io.circe.Json
 import io.circe.parser.parse
 import org.http4s.{Method, Request, Status, Uri}
@@ -70,6 +70,27 @@ class ConversionControllerSpec extends AnyFlatSpec with Matchers {
   it should "answer 500 with a JSON error for an unexpected failure too" in {
     val crashing: Channel => IO[DataHighwaySuccessResponse] = _ => IO.raiseError(new IllegalStateException("boom"))
     post("/conversion/route", validRoute, crashing) shouldBe (Status.InternalServerError, Json.obj("error" -> Json.fromString("boom")))
+  }
+
+  for (
+    (kind, status) <- List(
+      ErrorKind.InvalidRequest -> Status.BadRequest,
+      ErrorKind.NotFound -> Status.NotFound,
+      ErrorKind.Conflict -> Status.Conflict,
+      ErrorKind.Rejected -> Status.UnprocessableContent,
+      ErrorKind.Failed -> Status.InternalServerError,
+      ErrorKind.Unavailable -> Status.ServiceUnavailable
+    )
+  )
+    it should s"answer ${status.code} with the error when the route fails with a $kind error" in {
+      val failing: Channel => IO[DataHighwaySuccessResponse] = _ => IO.raiseError(DataHighwayError("No luck.", "Why.", kind))
+      post("/conversion/route", validRoute, failing) shouldBe
+        (status, Json.obj("error" -> Json.fromString("No luck."), "cause" -> Json.fromString("Why.")))
+    }
+
+  it should "answer with the status of the kind of a library's exception" in {
+    val missing: Channel => IO[DataHighwaySuccessResponse] = _ => IO.raiseError(new java.io.FileNotFoundException("/in"))
+    post("/conversion/route", validRoute, missing) shouldBe (Status.NotFound, Json.obj("error" -> Json.fromString("/in")))
   }
 
   "POST /conversion/query" should "answer 400 for an unknown operation" in {

@@ -420,6 +420,6 @@ object JsonCodecs {
     )
 
   implicit val errorEncoder: Encoder[DataHighwayErrorResponse] = Encoder.instance {
-    case DataHighwayError(message, cause) => errorJson(message, cause)
+    case DataHighwayError(message, cause, _) => errorJson(message, cause)
   }
 }

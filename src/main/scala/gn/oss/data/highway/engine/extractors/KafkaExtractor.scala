@@ -72,7 +72,9 @@ class KafkaExtractor[F[_]: Async: Logger](
     input.kafkaMode match {
       case None                           => F.raiseError(KafkaConsumerMissingModeError)
       case Some(mode: KafkaConsumer) =>
-        kafkaAdmin.requireTopic(input.topic, mode.brokers) >>
+        // Checked before anything starts: a background consumer would otherwise fail on every run, unseen.
+        F.fromEither(checkOutput(output, consistency)) >>
+          kafkaAdmin.requireTopic(input.topic, mode.brokers) >>
           workspace.temporary("kafka-extractor", storage).flatMap { temporary =>
             Routes.respond(input, output)(consume(input.topic, mode, output, temporary, fileSystem, consistency))
           }
@@ -90,17 +92,24 @@ class KafkaExtractor[F[_]: Async: Logger](
   ): F[Unit] =
     mode match {
       case PureKafkaConsumer(brokers, group, offset) =>
-        val run = kafka.poll(brokers, topic, group, offset).flatMap(_.traverse_(stage(temporary, storage, "simple-consumer", _))) >>
+        // The polled records are committed once staged: a run that fails before reads them again.
+        val run = kafka.poll(brokers, topic, group, offset)(_.traverse_(stage(temporary, storage, "simple-consumer", _))) >>
           dispatch(temporary, output, storage, consistency)
         val everyFiveSeconds =
           (run.handleErrorWith(error => Logger[F].error(error)(s"kafka-consumer-$topic: run failed, retrying in 5 seconds")) >>
             F.sleep(5.seconds)).foreverM[Unit]
         jobs.start(s"kafka-consumer-$topic", Resource.unit[F])(_ => everyFiveSeconds)
       case PureKafkaStreamsConsumer(brokers, streamAppId, offset) =>
+        // A record that can't be staged stops the app, uncommitted, so it is read again rather than lost. A staged
+        // record that can't be sent stays staged, and goes with the next record.
         val onValue = (value: String) =>
-          (stage(temporary, storage, "kafka-streams", value) >> dispatch(temporary, output, storage, consistency))
-            .handleErrorWith(error => Logger[F].error(error)(s"kafka-streams-$streamAppId: record not handled"))
-        jobs.start(s"kafka-streams-consumer-$streamAppId", kafka.consume(streamAppId, brokers, topic, offset)(onValue))(_ => F.never)
+          retried(stage(temporary, storage, "kafka-streams", value)) >>
+            dispatch(temporary, output, storage, consistency).handleErrorWith(error =>
+              Logger[F].error(error)(s"kafka-streams-$streamAppId: not sent yet, will be sent with the next record")
+            )
+        jobs.start(s"kafka-streams-consumer-$streamAppId", kafka.consume(streamAppId, brokers, topic, offset)(onValue))(
+          stopped => stopped // the job ends, and logs why, if the app stops by itself
+        )
       case SparkKafkaPluginConsumer(brokers, offset) =>
         frames.readTopic(brokers, topic, offset).flatMap(_.traverse_ { line =>
           // `{"value":"<escaped record>"}` back to the record itself.
@@ -122,6 +131,21 @@ class KafkaExtractor[F[_]: Async: Logger](
     }
 
   /** Sends the staged files to the output. */
+  /** Whether the output and the save mode go together: files and databases need one, Elasticsearch takes none. */
+  private def checkOutput(output: Output, consistency: Option[Consistency]): Either[Throwable, Unit] =
+    (consistency, output) match {
+      case (Some(_), _: File | _: Cassandra | _: Postgres) | (None, _: Elasticsearch) => Right(())
+      case (Some(_), _)                                                              => Left(MustNotHaveSaveModeError)
+      case (None, _)                                                                 => Left(MustHaveSaveModeError)
+    }
+
+  /** Runs `step` up to 3 times, 1 then 2 seconds apart, before giving up with its last error. */
+  private def retried[A](step: F[A], attemptsLeft: Int = 2, delay: FiniteDuration = 1.second): F[A] =
+    step.handleErrorWith { error =>
+      if (attemptsLeft <= 0) F.raiseError(error)
+      else Logger[F].warn(s"${error.getMessage}: retrying in $delay") >> F.sleep(delay) >> retried(step, attemptsLeft - 1, delay * 2)
+    }
+
   private def dispatch(
     temporary: TemporaryLocation,
     output: Output,
@@ -132,10 +156,9 @@ class KafkaExtractor[F[_]: Async: Logger](
       case (Some(consist), file: File) => convert(temporary, file, storage, consist.toSaveMode).void
       case (Some(consist), database @ (_: Cassandra | _: Postgres)) =>
         dbConnectorSink.insertRows(File(JSON, temporary.path), database, temporary.basePath, consist.toSaveMode).void
-      case (Some(_), _)                       => F.raiseError(MustNotHaveSaveModeError)
       case (None, elasticsearch: Elasticsearch) =>
         elasticSink.insertDocuments(File(JSON, temporary.path), elasticsearch, temporary.basePath, storage)
-      case (None, _) => F.raiseError(MustHaveSaveModeError)
+      case _ => F.fromEither(checkOutput(output, consistency)) // refused, as the route was checked before
     }
 
   private def convert(temporary: TemporaryLocation, output: File, storage: Storage, saveMode: SaveMode): F[DataHighwaySuccessResponse] = {

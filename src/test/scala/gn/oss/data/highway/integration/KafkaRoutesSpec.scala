@@ -403,23 +403,16 @@ class KafkaRoutesSpec extends AnyFlatSpec with Matchers with Eventually with Int
         }
       }
 
-    // Pending until fixed: the continuous consumers check the save mode only when a run sends records, in the
-    // background: the route is accepted, and every run fails in the log (P1-1).
     it should s"not be started by $consumerName to files without a save mode" in {
-      pendingUntilFixed {
-        withEngine { route =>
-          route(Route(mode(peopleTopic), File(JSON, folderFor(Local)), Some(Local), scala.None)) shouldBe a[Left[?, ?]]
-        }
+      withEngine { route =>
+        route(Route(mode(peopleTopic), File(JSON, folderFor(Local)), Some(Local), scala.None)) shouldBe a[Left[?, ?]]
       }
     }
 
-    // Pending until fixed: the same: the save mode is checked in the background, after the route was accepted (P1-1).
     it should s"not be started by $consumerName to Elasticsearch with a save mode" in {
-      pendingUntilFixed {
-        withEngine { route =>
-          route(Route(mode(peopleTopic), Elasticsearch(unique("refused"), bulkEnabled = true, scala.None), scala.None, Some(Append))) shouldBe
-            a[Left[?, ?]]
-        }
+      withEngine { route =>
+        route(Route(mode(peopleTopic), Elasticsearch(unique("refused"), bulkEnabled = true, scala.None), scala.None, Some(Append))) shouldBe
+          a[Left[?, ?]]
       }
     }
   }
@@ -469,16 +462,12 @@ class KafkaRoutesSpec extends AnyFlatSpec with Matchers with Eventually with Int
       }
     }
 
-    // Pending until fixed: a Kafka-to-Kafka mirror ignores the save mode instead of refusing it, as every other
-    // route to Kafka does (P1-1).
     it should s"not be mirrored with $mirrorName with a save mode, and say none is allowed" in {
-      pendingUntilFixed {
-        val output = newTopic("mirror-save-mode")
-        withEngine { route =>
-          route(Route(mirror(peopleTopic, Earliest), Kafka(output, scala.None), scala.None, Some(Append))) match {
-            case Left(error) => error.getMessage should include("must not be set")
-            case Right(_)    => fail("The mirror started")
-          }
+      val output = newTopic("mirror-save-mode")
+      withEngine { route =>
+        route(Route(mirror(peopleTopic, Earliest), Kafka(output, scala.None), scala.None, Some(Append))) match {
+          case Left(error) => error.getMessage should include("must not be set")
+          case Right(_)    => fail("The mirror started")
         }
       }
     }

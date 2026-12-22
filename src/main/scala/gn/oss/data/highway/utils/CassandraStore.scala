@@ -7,6 +7,7 @@ import scala.jdk.CollectionConverters._
 import com.datastax.oss.driver.api.core.CqlSession
 import com.datastax.oss.driver.api.core.`type`.{DataType => CqlType, DataTypes => CqlTypes}
 import gn.oss.data.highway.configs.CassandraConfigs
+import gn.oss.data.highway.models.{DataHighwayError, ErrorKind}
 import org.apache.spark.sql.functions.{col, struct, to_json}
 import org.apache.spark.sql.types._
 import org.apache.spark.sql.{DataFrame, Encoders, SaveMode, SparkSession}
@@ -63,14 +64,18 @@ object CassandraStore {
       case SaveMode.Ignore if hasRows          => ()
       case SaveMode.Ignore                     => insert(df, conf, target)
       case SaveMode.ErrorIfExists if hasRows =>
-        throw new UnsupportedOperationException(
-          s"SaveMode is ErrorIfExists and table $target already contains data. Use Append to add rows."
+        throw DataHighwayError(
+          s"SaveMode is ErrorIfExists and table $target already contains data.",
+          "Use Append to add rows.",
+          ErrorKind.Conflict
         )
       case SaveMode.ErrorIfExists => insert(df, conf, target)
       case SaveMode.Overwrite =>
         // Same rule as the former Spark Cassandra connector without `confirm.truncate`: never truncate implicitly.
-        throw new UnsupportedOperationException(
-          s"SaveMode Overwrite would truncate $target and is not supported for Cassandra. Use Append."
+        throw DataHighwayError(
+          s"SaveMode Overwrite would truncate $target and is not supported for Cassandra.",
+          "Use Append.",
+          ErrorKind.InvalidRequest
         )
     }
   }
@@ -92,7 +97,7 @@ object CassandraStore {
     val metadata = session.getMetadata
       .getKeyspace(quote(keyspace))
       .flatMap(_.getTable(quote(table)))
-      .orElseThrow(() => new IllegalArgumentException(s"Cassandra table $keyspace.$table does not exist"))
+      .orElseThrow(() => DataHighwayError(s"Cassandra table $keyspace.$table does not exist", "", ErrorKind.NotFound))
     StructType(metadata.getColumns.values().asScala.toSeq.map { column =>
       StructField(column.getName.asInternal(), sparkType(column.getType), nullable = true)
     })

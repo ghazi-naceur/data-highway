@@ -2,6 +2,7 @@ package gn.oss.data.highway.controllers
 
 import cats.effect.Concurrent
 import cats.syntax.all.*
+import gn.oss.data.highway.engine.Errors
 import gn.oss.data.highway.models.JsonCodecs.*
 import gn.oss.data.highway.models.{Channel, DataHighwayErrorResponse, DataHighwaySuccessResponse, JsonCodecs, Query, Route}
 import io.circe.syntax.*
@@ -32,8 +33,9 @@ class ConversionController[F[_]: Concurrent: Logger](dispatch: Channel => F[Data
   /**
     * Decodes the request body (see [[JsonCodecs]] for the format) and runs it.
     *
-    * @return 200 with the result, 400 when the body isn't valid JSON or isn't a valid request,
-    *         500 when running it fails
+    * @return 200 with the result; 400 when the body isn't valid JSON or isn't a valid request; when running it
+    *         fails, the status of the error's kind (see [[gn.oss.data.highway.models.ErrorKind]]): 400, 404, 409, 422,
+    *         500 or 503
     */
   private def handle[A <: Channel: Decoder](request: Request[F]): F[Response[F]] =
     Logger[F].info(s"POST Request received : $request") >>
@@ -44,11 +46,14 @@ class ConversionController[F[_]: Concurrent: Logger](dispatch: Channel => F[Data
             case Left(invalid) => BadRequest(errorJson("Invalid request.", JsonCodecs.describe(invalid)))
             case Right(channel) =>
               dispatch(channel).attempt.flatMap {
-                case Right(success)                         => Ok(success.asJson)
-                case Left(error: DataHighwayErrorResponse) => InternalServerError(error.asJson)
-                case Left(error) =>
-                  Logger[F].error(error)("Unexpected failure") >>
-                    InternalServerError(errorJson(Option(error.getMessage).getOrElse(error.toString)))
+                case Right(success) => Ok(success.asJson)
+                case Left(failure) =>
+                  val error = Errors.from(failure)
+                  val logged = failure match {
+                    case _: DataHighwayErrorResponse => Logger[F].info(s"Request failed: ${error.getMessage}")
+                    case unexpected                  => Logger[F].error(unexpected)("Unexpected failure")
+                  }
+                  logged.as(Response[F](Status.fromInt(error.kind.status).getOrElse(Status.InternalServerError)).withEntity(error.asJson))
               }
           }
       }

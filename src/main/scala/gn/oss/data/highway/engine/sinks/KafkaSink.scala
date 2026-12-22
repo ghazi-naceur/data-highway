@@ -10,8 +10,7 @@ import gn.oss.data.highway.models.DataHighwayRuntimeException.{
   KafkaMirrorSupportModeError,
   KafkaProducerMissingModeError,
   KafkaProducerSupportModeError,
-  MustHaveFileSystemError,
-  MustHaveSaveModeError
+  MustHaveFileSystemError
 }
 import gn.oss.data.highway.models.{
   DataHighwaySuccessResponse,
@@ -63,32 +62,32 @@ class KafkaSink[F[_]: Async: Logger](
   }
 
   /**
-    * Copies a topic into another, in the background, until the application stops. Both topics must exist.
-    * Returns once the job has started.
+    * Copies a topic into another, in the background, until the application stops or the copy fails. Both topics
+    * must exist. Returns once the job has started.
     */
-  def mirrorTopic(input: Kafka, output: Kafka): F[DataHighwaySuccessResponse] =
+  def mirrorTopic(input: Kafka, output: Kafka): F[DataHighwaySuccessResponse] = {
+    def bothTopics(brokers: String) =
+      kafkaAdmin.requireTopic(input.topic, brokers) >> kafkaAdmin.requireTopic(output.topic, brokers)
     input.kafkaMode match {
-      case None => Async[F].raiseError(MustHaveSaveModeError)
-      case Some(mode) =>
-        kafkaAdmin.requireTopic(input.topic, mode.brokers) >> kafkaAdmin.requireTopic(output.topic, mode.brokers) >>
-          (mode match {
-            case PureKafkaStreamsProducer(brokers, streamAppId, offset) =>
-              Routes.respond(input, output) {
-                jobs.start(s"kafka-streams-mirror-$streamAppId", kafka.mirror(streamAppId, brokers, input.topic, output.topic, offset))(
-                  _ => Async[F].never
-                )
-              }
-            case SparkKafkaPluginStreamsProducer(brokers, offset) =>
-              Routes.respond(input, output) {
-                workspace.temporary("checkpoint", None).flatMap { checkpoint =>
-                  jobs.start(s"spark-mirror-${input.topic}-${output.topic}", Resource.unit[F]) { _ =>
-                    frames.mirrorTopic(brokers, input.topic, output.topic, offset, checkpoint.path)
-                  }
-                }
-              }
-            case _ => Async[F].raiseError(KafkaMirrorSupportModeError)
-          })
+      case Some(PureKafkaStreamsProducer(brokers, streamAppId, offset)) =>
+        bothTopics(brokers) >> Routes.respond(input, output) {
+          // The job ends, and logs why, if the Kafka Streams app stops by itself.
+          jobs.start(s"kafka-streams-mirror-$streamAppId", kafka.mirror(streamAppId, brokers, input.topic, output.topic, offset))(
+            stopped => stopped
+          )
+        }
+      case Some(SparkKafkaPluginStreamsProducer(brokers, offset)) =>
+        bothTopics(brokers) >> Routes.respond(input, output) {
+          workspace.temporary("checkpoint", None).flatMap { checkpoint =>
+            jobs.start(s"spark-mirror-${input.topic}-${output.topic}", Resource.unit[F]) { _ =>
+              frames.mirrorTopic(brokers, input.topic, output.topic, offset, checkpoint.path)
+            }
+          }
+        }
+      // Checked before the topics: the mode is the request's mistake whatever the topics.
+      case _ => Async[F].raiseError(KafkaMirrorSupportModeError)
     }
+  }
 
   /** Publishes one dataset folder, with the output's producer mode, then moves it to `processed`. */
   private def publishFolder(

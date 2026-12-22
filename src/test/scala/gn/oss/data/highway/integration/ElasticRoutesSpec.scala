@@ -626,11 +626,8 @@ class ElasticRoutesSpec extends AnyFlatSpec with Matchers with IntegrationSpec {
     refused(Route(everyone, Elasticsearch("Rejected-Uppercase", bulkEnabled = false, scala.None), scala.None, scala.None))
   }
 
-  // Pending until fixed: a bulk request's per-document errors are not checked (ENHANCEMENTS_PLAN, P1-1).
   it should "not be copied to an index Elasticsearch rejects, in bulk" in {
-    pendingUntilFixed {
-      refused(Route(everyone, Elasticsearch("Rejected-Uppercase-Bulk", bulkEnabled = true, scala.None), scala.None, scala.None))
-    }
+    refused(Route(everyone, Elasticsearch("Rejected-Uppercase-Bulk", bulkEnabled = true, scala.None), scala.None, scala.None))
   }
 
   it should "not be copied without a search query, and say one is needed" in {

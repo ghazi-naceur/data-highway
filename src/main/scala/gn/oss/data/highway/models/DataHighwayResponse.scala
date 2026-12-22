@@ -3,7 +3,33 @@ package gn.oss.data.highway.models
 sealed trait DataHighwayResponse
 
 sealed trait DataHighwaySuccessResponse
-sealed trait DataHighwayErrorResponse extends Throwable
+sealed trait DataHighwayErrorResponse extends Throwable {
+
+  /** What went wrong, which says the HTTP status the REST API answers with. */
+  def kind: ErrorKind
+}
+
+/** The kinds of failure, each with the HTTP status that reports it. */
+enum ErrorKind(val status: Int) {
+
+  /** The request can't be run as it is: a missing or forbidden field, an unsupported mode, an invalid name. */
+  case InvalidRequest extends ErrorKind(400)
+
+  /** Something the request names doesn't exist: an input folder, a table, a topic, an index. */
+  case NotFound extends ErrorKind(404)
+
+  /** The output already exists and the save mode forbids writing over it, or the topic or index already exists. */
+  case Conflict extends ErrorKind(409)
+
+  /** A server refused the data: a record too large, a document that doesn't fit the mapping, a column that doesn't fit the table. */
+  case Rejected extends ErrorKind(422)
+
+  /** Anything else: a bug, or a failure on this server. */
+  case Failed extends ErrorKind(500)
+
+  /** A server can't be reached, or didn't answer in time. */
+  case Unavailable extends ErrorKind(503)
+}
 
 case class DataHighwaySuccess(input: String, output: String) extends DataHighwaySuccessResponse
 
@@ -14,7 +40,7 @@ case class DataHighwayKafkaResponse(topic: String, description: String) extends 
 case class DataHighwayKafkaTopicsListResponse(topics: List[String], description: String)
     extends DataHighwaySuccessResponse
 
-case class DataHighwayError(message: String, cause: String)
+case class DataHighwayError(message: String, cause: String, kind: ErrorKind = ErrorKind.Failed)
     extends Exception(if (cause.isEmpty) message else s"$message $cause")
     with DataHighwayErrorResponse
 object DataHighwayError {
@@ -27,64 +53,56 @@ object DataHighwayError {
 }
 
 sealed trait DataHighwayRuntimeException extends DataHighwayErrorResponse
+
+/** The requests that can't be run as they are, and the Kafka topic that isn't there. */
 object DataHighwayRuntimeException {
+
+  private def invalid(message: String, cause: String): DataHighwayErrorResponse =
+    DataHighwayError(message, cause, ErrorKind.InvalidRequest)
+
+  private val producerModes = "'pure-kafka-producer' and 'spark-kafka-plugin-producer'"
+  private val consumerModes = "'pure-kafka-consumer', 'spark-kafka-plugin-consumer' and 'pure-kafka-streams-consumer'"
+  private val mirrorModes = "'pure-kafka-streams-producer' and 'spark-kafka-plugin-streams-producer'"
+
   val MustNotHaveSaveModeError: DataHighwayErrorResponse =
-    DataHighwayError(
+    invalid(
       "The 'Consistency' property must not be set.",
-      "This route should not have a 'consistency' field, which represents the 'SaveMode', " +
-        "because it uses an implicit one. This route should handle 'Kafka' or 'Elasticsearch' as an output."
+      "This route should not have a 'save-mode' field: it handles 'Kafka' or 'Elasticsearch' as an output, which take none."
     )
   val MustHaveSaveModeError: DataHighwayErrorResponse =
-    DataHighwayError(
+    invalid(
       "The 'Consistency' property must be set.",
-      "This route should have a 'consistency' field, which represents the 'SaveMode'. " +
-        "It should handle 'File', 'Postgres' or 'Cassandra' as an output."
+      "This route should have a 'save-mode' field: it handles 'File', 'Postgres' or 'Cassandra' as an output."
     )
   val MustHaveFileSystemError: DataHighwayErrorResponse =
-    DataHighwayError(
-      "The 'Storage' property must be set.",
-      "This route should have a 'storage' field, which represents the 'FileSystem'."
-    )
+    invalid("The 'Storage' property must be set.", "This route should have a 'storage' field: 'local' or 'hdfs'.")
   val MustHaveFileSystemAndSaveModeError: DataHighwayErrorResponse =
-    DataHighwayError(
+    invalid(
       "The 'Storage' and 'Consistency' properties must be set.",
-      "This route should have a 'storage' and 'consistency' fields, which represents respectively the 'FileSystem' and the 'SaveMode'."
+      "This route should have a 'storage' field ('local' or 'hdfs') and a 'save-mode' field."
     )
   val MustHaveSearchQueryError: DataHighwayErrorResponse =
-    DataHighwayError("The 'SearchQuery' property must be set.", "This route should have a 'search-query' field.")
+    invalid("The 'SearchQuery' property must be set.", "This route should have a 'search-query' field.")
   val KafkaProducerSupportModeError: DataHighwayErrorResponse =
-    DataHighwayError(
-      "This mode is not supported while publishing files' content to Kafka topic.",
-      s"The supported modes are ${PureKafkaProducer.getClass} and ${SparkKafkaPluginProducer.getClass}."
-    )
+    invalid("This mode is not supported while publishing files' content to Kafka topic.", s"The supported modes are $producerModes.")
   val KafkaMirrorSupportModeError: DataHighwayErrorResponse =
-    DataHighwayError(
-      "This mode is not supported while mirroring kafka topics.",
-      s"The supported modes are ${PureKafkaStreamsProducer.getClass} and ${SparkKafkaPluginStreamsProducer.getClass}."
-    )
+    invalid("This mode is not supported while mirroring kafka topics.", s"The supported modes are $mirrorModes.")
   val KafkaConsumerSupportModeError: DataHighwayErrorResponse =
-    DataHighwayError(
-      "This mode is not supported while consuming Kafka topics.",
-      s"The supported modes are ${PureKafkaConsumer.getClass}, ${SparkKafkaPluginConsumer.getClass} and ${PureKafkaStreamsConsumer.getClass}."
-    )
+    invalid("This mode is not supported while consuming Kafka topics.", s"The supported modes are $consumerModes.")
   val KafkaProducerMissingModeError: DataHighwayErrorResponse =
-    DataHighwayError(
-      "Publishing to Kafka needs a Kafka producer mode.",
-      s"The supported modes are ${PureKafkaProducer.getClass} and ${SparkKafkaPluginProducer.getClass}."
-    )
+    invalid("Publishing to Kafka needs a Kafka producer mode.", s"The supported modes are $producerModes.")
   val KafkaConsumerMissingModeError: DataHighwayErrorResponse =
-    DataHighwayError(
-      "This mode needs a Kafka consumer mode.",
-      s"The supported modes are ${PureKafkaConsumer.getClass}, ${SparkKafkaPluginConsumer.getClass} and ${PureKafkaStreamsConsumer.getClass}."
+    invalid("This mode needs a Kafka consumer mode.", s"The supported modes are $consumerModes.")
+  val RouteError: DataHighwayErrorResponse =
+    invalid(
+      "The provided route is not supported yet.",
+      "Combine the available routes to send the data where you want it."
     )
-  val RouteError: DataHighwayErrorResponse = {
+
+  def KafkaTopicNotFoundError(topic: String): DataHighwayErrorResponse =
     DataHighwayError(
-      "The provided route is not supported yet. ",
-      "This route will be implemented in the upcoming versions. For now, you can combine all the available routes to " +
-        "ensure sending data to your desired destination."
+      "The topic does not exist.",
+      s"The topic '$topic' is not present. You may want to create it first.",
+      ErrorKind.NotFound
     )
-  }
-  val KafkaTopicNotFoundError: DataHighwayErrorResponse = {
-    DataHighwayError(s"The topic does not exist.", "The provided topic is not present. You may want to create it first.")
-  }
 }

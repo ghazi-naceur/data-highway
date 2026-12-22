@@ -3,9 +3,9 @@ package gn.oss.data.highway.engine.ops
 import cats.MonadThrow
 import cats.syntax.all.*
 import gn.oss.data.highway.algebras.KafkaClient
+import gn.oss.data.highway.engine.Errors
 import gn.oss.data.highway.models.DataHighwayRuntimeException.KafkaTopicNotFoundError
 import gn.oss.data.highway.models.{
-  DataHighwayError,
   DataHighwayKafkaResponse,
   DataHighwayKafkaTopicsListResponse,
   DataHighwaySuccessResponse,
@@ -37,10 +37,10 @@ class KafkaAdminOps[F[_]: MonadThrow: Logger](kafka: KafkaClient[F]) {
 
   /** Fails with `KafkaTopicNotFoundError` unless the topic exists. */
   def requireTopic(topic: String, brokers: String): F[Unit] =
-    listTopics(brokers).flatMap(found => MonadThrow[F].raiseUnless(found.topics.contains(topic))(KafkaTopicNotFoundError))
+    listTopics(brokers).flatMap(found => MonadThrow[F].raiseUnless(found.topics.contains(topic))(KafkaTopicNotFoundError(topic)))
 
   private def reported[A](operation: F[A]): F[A] =
     operation.handleErrorWith { error =>
-      Logger[F].error(error)("Kafka operation failed") >> MonadThrow[F].raiseError(DataHighwayError(error.getMessage, ""))
+      Logger[F].error(error)("Kafka operation failed") >> MonadThrow[F].raiseError(Errors.from(error))
     }
 }

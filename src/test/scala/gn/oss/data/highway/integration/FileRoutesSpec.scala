@@ -218,13 +218,9 @@ class FileRoutesSpec extends AnyFlatSpec with Matchers with IntegrationSpec {
       failsKeepingInput(run, Elasticsearch(s"Rejected-Uppercase-$name", bulkEnabled = false, scala.None), scala.None, JSON)
     }
 
-    // Pending until fixed: a bulk request's per-document errors are not checked (ENHANCEMENTS_PLAN, P1-1), so the route
-    // reports success, and archives the files, when Elasticsearch rejects every document.
     it should "keep the input files when Elasticsearch rejects the index, in bulk" in {
-      pendingUntilFixed {
-        val run = stage(storage, "json", people)
-        failsKeepingInput(run, Elasticsearch(s"Rejected-Uppercase-Bulk-$name", bulkEnabled = true, scala.None), scala.None, JSON)
-      }
+      val run = stage(storage, "json", people)
+      failsKeepingInput(run, Elasticsearch(s"Rejected-Uppercase-Bulk-$name", bulkEnabled = true, scala.None), scala.None, JSON)
     }
 
     it should "keep the input files when the Kafka topic doesn't exist" in {

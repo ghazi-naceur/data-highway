@@ -1,5 +1,6 @@
 package gn.oss.data.highway.utils
 
+import gn.oss.data.highway.models.{DataHighwayError, ErrorKind}
 import java.sql.{Date, Timestamp}
 import java.time.Duration
 
@@ -78,14 +79,14 @@ class CassandraStoreSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAl
   }
 
   "CassandraStore.save" should "refuse Overwrite instead of truncating the table" in {
-    an[UnsupportedOperationException] should be thrownBy
-      CassandraStore.save(people, conf, "dh", "person", SaveMode.Overwrite)
+    val error = the[DataHighwayError] thrownBy CassandraStore.save(people, conf, "dh", "person", SaveMode.Overwrite)
+    error.kind shouldBe ErrorKind.InvalidRequest
     CassandraStore.load(spark, conf, "dh", "person").count() shouldBe 2
   }
 
   it should "fail with ErrorIfExists on a table that has rows, and skip with Ignore" in {
-    an[UnsupportedOperationException] should be thrownBy
-      CassandraStore.save(people, conf, "dh", "person", SaveMode.ErrorIfExists)
+    val error = the[DataHighwayError] thrownBy CassandraStore.save(people, conf, "dh", "person", SaveMode.ErrorIfExists)
+    error.kind shouldBe ErrorKind.Conflict
     CassandraStore.save(people.limit(0), conf, "dh", "person", SaveMode.Ignore)
     CassandraStore.load(spark, conf, "dh", "person").count() shouldBe 2
   }
@@ -97,7 +98,8 @@ class CassandraStoreSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAl
   }
 
   "CassandraStore.load" should "fail clearly for a missing table" in {
-    val error = the[IllegalArgumentException] thrownBy CassandraStore.load(spark, conf, "dh", "nope")
+    val error = the[DataHighwayError] thrownBy CassandraStore.load(spark, conf, "dh", "nope")
     error.getMessage should include("dh.nope does not exist")
+    error.kind shouldBe ErrorKind.NotFound
   }
 }

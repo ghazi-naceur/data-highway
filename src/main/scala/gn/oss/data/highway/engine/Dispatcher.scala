@@ -59,6 +59,7 @@ class Dispatcher[F[_]: MonadThrow: Logger](
           dbConnectorExtractor.extractRows(input, output, saveMode)
         case Route(input: Elasticsearch, output, storage, saveMode) =>
           elasticExtractor.saveDocuments(input, output, storage, saveMode)
+        case Route(_: Kafka, _: Kafka, _, Some(_))    => MonadThrow[F].raiseError(MustNotHaveSaveModeError)
         case Route(input: Kafka, output: Kafka, _, _) => kafkaSink.mirrorTopic(input, output)
         case Route(input: Kafka, output, storage, saveMode) =>
           kafkaExtractor.consumeFromTopic(input, output, storage, saveMode)
