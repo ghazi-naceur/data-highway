@@ -99,8 +99,6 @@ In short, **Data Highway** supports the following data flow :
           * [c- Index deletion](#c--index-deletion)    
       
 
-* [D- Scheduling](#D--scheduling)
-
 # A- Getting started:
 
 ## 1- Run data-highway jar:
@@ -1716,7 +1714,3 @@ It adds a mapping for an existing index.
   "index-deletion": "index-name"
 }
 ```
-
-# D- Scheduling:
-
-Under the `data-highway/airflow/dags` folder, you will find some Airflow DAG samples, that can help you to automate your data-highway application with Airflow. 
