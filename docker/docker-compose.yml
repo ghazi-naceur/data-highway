@@ -1,0 +1,24 @@
+# Data Highway's REST API, on port 5555.
+#
+#   docker compose up -d --build     start it (from this folder)
+#   docker compose down              stop it
+#
+# It runs on this machine's network, so it reaches Kafka, Elasticsearch, Cassandra, PostgreSQL and HDFS at the
+# addresses in application.conf (localhost by default), and the API is at http://localhost:5555.
+#
+# Routes read and write files under /app/data. That is the folder DATA_DIR names, or the sample data by default:
+#   DATA_DIR=/path/to/data docker compose up -d
+name: data-highway
+services:
+  data-highway:
+    build:
+      context: .
+      args:
+        DATA_HIGHWAY_VERSION: "0.8"
+    image: data-highway:0.8
+    container_name: data-highway
+    network_mode: host
+    volumes:
+      - ${DATA_DIR:-../src/test/resources/data}:/app/data
+      - ../src/main/resources/application.conf:/app/config/application.conf:ro
+      - ../src/main/resources/logback.xml:/app/config/logback.xml:ro

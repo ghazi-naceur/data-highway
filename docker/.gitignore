@@ -1,0 +1,2 @@
+# A jar copied here to build the image from (see the Dockerfile).
+*.jar

@@ -18,7 +18,7 @@ In short, **Data Highway** supports the following data flow :
 **Environment :**
 
 - Docker 20.10.2
-- Docker compose 1.25.0
+- Docker Compose v2 (the `docker compose` command)
 - JDK 21 (17 also works). Spark on Java 17+ needs the JDK internals opened: `sbt test`/`sbt run` add the
   `--add-opens` flags themselves (see `sparkJavaOptions` in `build.sbt`); pass the same flags to `java` when running the jar
 - Scala 3.7.4 (Spark and Kafka, which have no Scala 3 build, are used through their Scala 2.13 jars; Spark 4.0 cannot run on Scala 3.8+)
@@ -177,35 +177,30 @@ in your POSTMAN instance. You will find more samples here in this documentation 
 
 1- Clone this repository
 
-2- Set configurations in the **data-highway/src/main/resources/application.conf** and **data-highway/src/main/resources/logback.xml** files 
-(to be mounted in the next step)
+2- Set configurations in the **data-highway/src/main/resources/application.conf** and **data-highway/src/main/resources/logback.xml** files.
+The container mounts both, at `/app/config`.
 
-3- Specify your mounted volumes in the `docker-compose.yml` file located under `data-highway/docker/rest/generic`
-(relative paths start from that folder) and set the image to your data-highway version (located in the release file name).
-The image builds from that release's jar and runs it on Java 21; mount your `application.conf` and `logback.xml` at `/app/config`:
-```yaml
-  app:
-    build:
-      context: .
-      args:
-        DATA_HIGHWAY_VERSION: ${version}
-    image: data-highway-app:v${version}
-    ports:
-      - "5555:5555"
-    container_name: bungee-gum-app
-    volumes:
-      - /the-path-to-csv-input-data-located-in-your-host-machine/:/app/data/csv/input
-      - /the-path-to-csv-output-data-located-in-your-host-machine/:/app/data/csv/output
-      - /the-path-to-csv-processed-data-located-in-your-host-machine/:/app/data/csv/processed
-      - ........
-      - ........
-      - /the-path-to-your-logback-conf-file/logback.xml:/app/config/logback.xml
-      - /the-path-to-your-app-config-file/application.conf:/app/config/application.conf
-    network_mode: "host"
+3- Start the container from the `data-highway/docker` folder:
+```shell
+cd data-highway/docker
+docker compose up -d --build
 ```
-4- Run the `start.sh` script under `data-highway/docker/rest/generic` to generate your Data Highway Docker image.
+The image runs the jar of the GitHub release named in `docker-compose.yml` (`DATA_HIGHWAY_VERSION`) on Java 21.
+To run a jar you built yourself (`sbt assembly`), copy it into `data-highway/docker` and build with
+`docker compose build --build-arg JAR=data-highway-<version>.jar`.
 
-5- Run your HTTP request. You can find POSTMAN queries samples here : [REST queries](https://github.com/ghazi-naceur/data-highway/tree/master/postman).
+The container runs on your machine's network: it reaches Kafka, Elasticsearch, Cassandra, PostgreSQL and HDFS at the
+addresses in `application.conf`, and the API is at `http://localhost:5555`.
+
+Routes read and write files under `/app/data` in the container. By default that is the sample data folder
+(`data-highway/src/test/resources/data`, with `/app/data/<format>/input`, `output` and `processed`). To use your own
+folder instead:
+```shell
+DATA_DIR=/path/to/your/data docker compose up -d
+```
+Stop the container with `docker compose down`.
+
+4- Run your HTTP request. You can find POSTMAN queries samples here : [REST queries](https://github.com/ghazi-naceur/data-highway/tree/master/postman).
 You can find as well some data samples [here](https://github.com/ghazi-naceur/data-highway/tree/master/src/test/resources/data).
 
 # B- Routes:

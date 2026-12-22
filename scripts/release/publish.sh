@@ -73,13 +73,12 @@ fi
 [ -s "$notes" ] || problem "No release notes: write $notes (it becomes the release description)."
 
 # The Docker files name the version too: a release with stale ones ships images of another version.
-grep -q "^ARG DATA_HIGHWAY_VERSION=$version\$" docker/rest/generic/Dockerfile ||
-  problem "docker/rest/generic/Dockerfile: ARG DATA_HIGHWAY_VERSION is not $version."
-grep -q "^ARG DATA_HIGHWAY_VERSION=$version\$" docker/rest/specific/Dockerfile ||
-  problem "docker/rest/specific/Dockerfile: ARG DATA_HIGHWAY_VERSION is not $version."
-for file in docker/rest/generic/docker-compose.yml docker/rest/specific/docker-compose.yml docker/rest/specific/app-deployment.yaml; do
-  grep -q "data-highway-app:$tag\$" "$file" || problem "$file: the image is not data-highway-app:$tag."
-done
+grep -q "^ARG DATA_HIGHWAY_VERSION=$version\$" docker/Dockerfile ||
+  problem "docker/Dockerfile: ARG DATA_HIGHWAY_VERSION is not $version."
+grep -q "DATA_HIGHWAY_VERSION: \"$version\"\$" docker/docker-compose.yml ||
+  problem "docker/docker-compose.yml: DATA_HIGHWAY_VERSION is not $version."
+grep -q "image: data-highway:$version\$" docker/docker-compose.yml ||
+  problem "docker/docker-compose.yml: the image is not data-highway:$version."
 
 if [ ${#problems[@]} -gt 0 ]; then
   echo "Not ready to publish:" >&2
